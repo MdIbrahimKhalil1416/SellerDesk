@@ -47,7 +47,10 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
                 partialFilter = "{'status': 'BOOKING'}"),
         // Cross-shop (tracking sweep for lost webhooks).
         @CompoundIndex(name = "active_lastEventAt", def = "{'active': 1, 'lastEventAt': 1}",
-                partialFilter = "{'active': true}")
+                partialFilter = "{'active': true}"),
+        // Cross-shop (returns sweep: RETURNED shipments without a return, docs/modules/RETURNS.md §4).
+        @CompoundIndex(name = "status_updatedAt_returned", def = "{'status': 1, 'updatedAt': 1}",
+                partialFilter = "{'status': 'RETURNED'}")
 })
 public class Shipment extends AuditableDocument {
 

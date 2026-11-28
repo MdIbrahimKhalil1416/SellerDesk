@@ -26,6 +26,8 @@ public enum Permission {
     ORDER_FULFILL("CONFIRMED → PACKED → SHIPPED"),
     ORDER_CLOSE("SHIPPED → DELIVERED or RETURNED"),
     ORDER_CANCEL("→ CANCELLED"),
+    RETURN_VIEW("See returns"),
+    RETURN_MANAGE("Create, receive, edit and close returns"),
     REPORT_VIEW("Money totals on the dashboard, cost prices");
 
     private final String description;

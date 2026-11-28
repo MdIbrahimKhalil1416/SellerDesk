@@ -198,6 +198,8 @@ moderator extra rights without inventing a new role.
 | `ORDER_FULFILL` | CONFIRMED → PACKED → SHIPPED |
 | `ORDER_CLOSE` | SHIPPED → DELIVERED or RETURNED |
 | `ORDER_CANCEL` | → CANCELLED |
+| `RETURN_VIEW` | See returns (`modules/RETURNS.md`) |
+| `RETURN_MANAGE` | Create, receive, edit and close returns |
 | `REPORT_VIEW` | Money totals on the dashboard, cost prices |
 
 ### Default permissions per role
@@ -219,6 +221,8 @@ moderator extra rights without inventing a new role.
 | `ORDER_FULFILL` | ✓ | | ✓ | |
 | `ORDER_CLOSE`   | ✓ | ✓ | | ✓ |
 | `ORDER_CANCEL`  | ✓ | ✓ | | |
+| `RETURN_VIEW`   | ✓ | ✓ | ✓ | ✓ |
+| `RETURN_MANAGE` | ✓ | ✓ | ✓ | |
 | `REPORT_VIEW`   | ✓ | | | ✓ |
 
 Rules:

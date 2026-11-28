@@ -122,16 +122,16 @@ public class InventoryService {
      * @param to   exclusive, same formats
      */
     public PageResponse<MovementResponse> movements(String variantId, String productId, String type,
-                                                    String reasonCode, String orderId, String from, String to,
-                                                    int page, int size) {
+                                                    String reasonCode, String orderId, String returnId,
+                                                    String from, String to, int page, int size) {
         String shopId = currentUser.shopId();
         StockMovementQueryRepository.Filter filter = new StockMovementQueryRepository.Filter(
                 blankToNull(variantId), blankToNull(productId),
                 parseEnum(MovementType.class, type, "type"),
                 parseEnum(AdjustmentReason.class, reasonCode, "reasonCode"),
-                blankToNull(orderId),
+                blankToNull(orderId), blankToNull(returnId),
                 parseInstant(from, "from"), parseInstant(to, "to"));
-        for (String id : new String[] {filter.variantId(), filter.productId(), filter.orderId()}) {
+        for (String id : new String[] {filter.variantId(), filter.productId(), filter.orderId(), filter.returnId()}) {
             if (id != null && !ObjectId.isValid(id)) {
                 return PageResponse.of(List.of(), page, size, 0);
             }
@@ -263,13 +263,24 @@ public class InventoryService {
         return orderMovements(MovementType.DEDUCT, lines, order);
     }
 
-    /** Order → RETURNED: the items chosen for restock go back on the shelf. */
+    /**
+     * A return was received (docs/modules/RETURNS.md §5): the restockable units go back on the
+     * shelf. Each movement carries the {@code returnId}. Damaged units are never passed here.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public List<StockMovement> restockReturn(List<StockLine> lines, OrderRef order) {
-        return orderMovements(MovementType.RETURN, lines, order);
+    public List<StockMovement> restockReturn(List<StockLine> lines, OrderRef order, String returnId) {
+        if (returnId == null || !ObjectId.isValid(returnId)) {
+            throw new IllegalArgumentException("returnId is required");
+        }
+        return orderMovements(MovementType.RETURN, lines, order, returnId);
     }
 
     private List<StockMovement> orderMovements(MovementType type, List<StockLine> lines, OrderRef order) {
+        return orderMovements(type, lines, order, null);
+    }
+
+    private List<StockMovement> orderMovements(MovementType type, List<StockLine> lines, OrderRef order,
+                                               String returnId) {
         String shopId = currentUser.shopId();
         String userId = currentUser.userId();
         String userName = userName(shopId, userId);
@@ -293,6 +304,7 @@ public class InventoryService {
                     userId, userName);
             movement.setOrderId(order.orderId());
             movement.setOrderNumber(order.orderNumber());
+            movement.setReturnId(returnId);
             written.add(movementRepository.insert(movement));
         }
         return written;
@@ -415,7 +427,7 @@ public class InventoryService {
     static MovementResponse toResponse(StockMovement m) {
         return new MovementResponse(m.getId(), m.getProductId(), m.getVariantId(), m.getSku(), m.getVariantName(),
                 m.getType(), m.getOnHandDelta(), m.getReservedDelta(), m.getOnHandAfter(), m.getReservedAfter(),
-                m.getAvailableAfter(), m.getReasonCode(), m.getNote(), m.getOrderId(), m.getOrderNumber(),
+                m.getAvailableAfter(), m.getReasonCode(), m.getNote(), m.getOrderId(), m.getOrderNumber(), m.getReturnId(),
                 new MovementResponse.Actor(m.getCreatedBy(), m.getCreatedByName()), m.getCreatedAt());
     }
 

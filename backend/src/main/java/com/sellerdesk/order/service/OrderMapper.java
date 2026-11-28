@@ -62,6 +62,7 @@ public class OrderMapper {
     private static OrderResponse.Item toItem(OrderItem i, Map<String, Integer> available) {
         return new OrderResponse.Item(i.getProductId(), i.getVariantId(), i.getSku(), i.getProductName(),
                 i.getVariantName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal(), i.getReturnedRestocked(),
+                i.effectiveReturnableQuantity(),
                 available.get(i.getVariantId()));
     }
 }

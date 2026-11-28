@@ -60,6 +60,7 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -106,6 +107,12 @@ public class OrderService {
     private final Clock clock;
     /** Implemented by the courier module; empty if it is not there. */
     private final List<ShipmentGuard> shipmentGuards;
+    /**
+     * Implemented by the returns module. An {@link ObjectProvider} (looked up when used), because
+     * the returns module itself depends on this service: a plain constructor argument would be a
+     * dependency cycle.
+     */
+    private final ObjectProvider<ReturnHandler> returnHandler;
 
     /** @param created false when the same {@code requestId} was sent before (the first order is returned) */
     public record CreateResult(OrderResponse order, boolean created) {
@@ -388,15 +395,41 @@ public class OrderService {
         return transition(orderId, OrderAction.CANCEL, new Extras(OrderRules.text(reason), null, OrderRules.text(reason), Map.of()));
     }
 
-    /** Items not listed are restocked; {@code restock = false} items (damaged) get no stock movement. */
+    /**
+     * The old one-step return ({@code POST /orders/{id}/return}). Items not listed are restocked;
+     * {@code restock = false} items (damaged) get no stock movement.
+     *
+     * <p>Goes through the Returns module ({@link ReturnHandler}): it stores a {@code RECEIVED}
+     * return of every unit, so this endpoint and {@code /returns} can never restock the same units
+     * twice (docs/modules/RETURNS.md §5). Already {@code RETURNED} → 200 unchanged, like every
+     * status change; any other status → 409 INVALID_STATUS_TRANSITION, as before.
+     */
     public OrderResponse returnOrder(String orderId, ReturnRequest request) {
+        String shopId = currentUser.shopId();
+        Order order = load(shopId, orderId);
+        if (order.getStatus() == OrderStatus.RETURNED) {
+            return respond(order);
+        }
+        if (!OrderAction.RETURN.allowedFrom(order.getStatus())) {
+            throw OrderErrors.invalidTransition(order.getStatus(), OrderAction.RETURN);
+        }
         Map<String, Boolean> restock = new LinkedHashMap<>();
         List<ReturnRequest.Item> listed = request.items() == null ? List.of() : request.items();
-        for (ReturnRequest.Item item : listed) {
+        Set<String> inOrder = new HashSet<>();
+        order.getItems().forEach(i -> inOrder.add(i.getVariantId()));
+        for (int i = 0; i < listed.size(); i++) {
+            ReturnRequest.Item item = listed.get(i);
+            if (!inOrder.contains(item.variantId())) {
+                throw new FieldValidationException("items[" + i + "].variantId", "is not in this order");
+            }
             restock.put(item.variantId(), item.restock());
         }
-        String reason = OrderRules.text(request.reason());
-        return transition(orderId, OrderAction.RETURN, new Extras(reason, null, reason, restock));
+        ReturnHandler handler = returnHandler.getIfAvailable();
+        if (handler == null) {
+            throw new IllegalStateException("The returns module is not available");
+        }
+        handler.returnWholeOrder(orderId, OrderRules.text(request.reason()), restock);
+        return respond(load(shopId, orderId));
     }
 
     /**
@@ -404,11 +437,13 @@ public class OrderService {
      *
      * @param historyNote note of the history entry (the reason for cancel / return)
      * @param reason      cancel or return reason
-     * @param restock     return only: variant id → put back on the shelf? (missing = yes)
+     * @param restock     return only: variant id → put back on the shelf? (missing = yes); stored as
+     *                    {@code items[].returnedRestocked}. {@code null}: store nothing (the return
+     *                    record holds the detail)
      */
     private record Extras(String historyNote, Shipping shipping, String reason, Map<String, Boolean> restock) {
         static Extras note(String note) {
-            return new Extras(OrderRules.text(note), null, null, Map.of());
+            return new Extras(OrderRules.text(note), null, null, null);
         }
     }
 
@@ -471,17 +506,18 @@ public class OrderService {
         if (action == OrderAction.CANCEL) {
             update.set("cancelReason", extras.reason());
         }
-        List<StockLine> restockLines = List.of();
         if (action == OrderAction.RETURN) {
             update.set("returnReason", extras.reason());
-            restockLines = returnLines(order, extras.restock(), update);
+            if (extras.restock() != null) {
+                markRestocked(order, extras.restock(), update);
+            }
         }
         if (!queryRepository.updateIf(shopId, orderId, from, null, update)) {
             // Cannot happen inside the transaction (we just read it); a parallel change
             // would have been a write conflict, retried by the TransactionRunner.
             throw OrderErrors.staleVersion();
         }
-        applySideEffects(order, action, from, restockLines);
+        applySideEffects(order, action, from);
         events.publishEvent(new OrderStatusChangedEvent(shopId, orderId, from, action.to()));
         return order;
     }
@@ -519,7 +555,7 @@ public class OrderService {
         String userName = userName(shopId, userId);
         OrderStatus status = load(shopId, orderId).getStatus();
         Extras ship = new Extras(null, new Shipping(OrderRules.text(courierName), OrderRules.text(trackingCode)), null,
-                Map.of());
+                null);
         return switch (effect) {
             case SHIP -> switch (status) {
                 case PACKED -> {
@@ -543,8 +579,87 @@ public class OrderService {
         };
     }
 
+    // ==== Returns (docs/modules/RETURNS.md §4–5) ============================================
+
+    /** What the returns module may read of an order. Unknown or another shop's order → 404. */
+    public OrderForReturn forReturn(String orderId) {
+        Order o = load(currentUser.shopId(), orderId);
+        List<OrderForReturn.Item> items = o.getItems().stream()
+                .map(i -> new OrderForReturn.Item(i.getProductId(), i.getVariantId(), i.getSku(), i.getProductName(),
+                        i.getVariantName(), i.getUnitPrice(), i.getQuantity(), i.effectiveReturnableQuantity()))
+                .toList();
+        return new OrderForReturn(o.getId(), o.displayNumber(), o.getOrderNumber(), o.getStatus(), o.getCustomerId(),
+                o.getCustomer().name(), o.getCustomer().phone(), items);
+    }
+
+    /**
+     * A return was created: takes its units from the order, <b>inside the caller's transaction</b>
+     * (the return is inserted in the same one).
+     * <ol>
+     *   <li>The order must be {@code SHIPPED} or {@code DELIVERED} → else 409 ORDER_NOT_RETURNABLE.</li>
+     *   <li>Each line takes its units with a conditional {@code $inc} on {@code returnableQuantity};
+     *       too many → 409 RETURN_QUANTITY_EXCEEDED (and the whole transaction rolls back).</li>
+     *   <li>{@code SHIPPED}: the order becomes {@code RETURNED} and {@code returnedOrders + 1}. No stock
+     *       moves here: the units go back on the shelf when the return is received.</li>
+     *   <li>{@code DELIVERED}: the order stays delivered; its first return counts
+     *       {@code returnedAfterDeliveryOrders + 1}.</li>
+     * </ol>
+     *
+     * @param historyNote note of the {@code RETURNED} history entry (the reason)
+     * @param restock     only for the old one-step return: stored as {@code items[].returnedRestocked};
+     *                    otherwise {@code null}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ReturnClaim.Result applyReturnCreated(String orderId, List<ReturnClaim> claims, String historyNote,
+                                                 Map<String, Boolean> restock) {
+        String shopId = currentUser.shopId();
+        Order order = load(shopId, orderId);
+        OrderStatus status = order.getStatus();
+        if (status != OrderStatus.SHIPPED && status != OrderStatus.DELIVERED) {
+            throw OrderErrors.notReturnable(status);
+        }
+        boolean firstReturn = order.getItems().stream().allMatch(i -> i.effectiveReturnableQuantity() == i.getQuantity());
+
+        // Check every line first, so the error lists every line that asks for too much.
+        Map<String, OrderItem> byVariant = new HashMap<>();
+        order.getItems().forEach(i -> byVariant.put(i.getVariantId(), i));
+        List<ApiError.FieldError> tooMany = new ArrayList<>();
+        for (ReturnClaim claim : claims) {
+            OrderItem item = byVariant.get(claim.variantId());
+            if (item == null) {
+                throw new IllegalArgumentException("Variant " + claim.variantId() + " is not in order " + orderId);
+            }
+            if (claim.quantity() > item.effectiveReturnableQuantity()) {
+                tooMany.add(new ApiError.FieldError(claim.field(), item.getSku() + ": ordered " + item.getQuantity()
+                        + ", already returned " + (item.getQuantity() - item.effectiveReturnableQuantity())
+                        + ", requested " + claim.quantity()));
+            }
+        }
+        if (!tooMany.isEmpty()) {
+            throw OrderErrors.returnQuantityExceeded(tooMany);
+        }
+        // The real guard: one conditional update per line (a parallel return may have taken units).
+        for (ReturnClaim claim : claims) {
+            OrderItem item = byVariant.get(claim.variantId());
+            if (!queryRepository.claimReturnable(shopId, orderId, claim.variantId(), item.getQuantity(), claim.quantity())) {
+                throw OrderErrors.returnQuantityExceeded(List.of(new ApiError.FieldError(claim.field(),
+                        item.getSku() + ": fewer units than requested can still be returned")));
+            }
+        }
+
+        if (status == OrderStatus.SHIPPED) {
+            String userId = currentUser.userId();
+            String reason = OrderRules.text(historyNote);
+            transitionInTransaction(shopId, userId, userName(shopId, userId), orderId, OrderAction.RETURN,
+                    new Extras(reason, null, reason, restock), false);
+        } else if (firstReturn) {
+            customerService.recordReturnAfterDelivery(order.getCustomerId());
+        }
+        return new ReturnClaim.Result(status, firstReturn);
+    }
+
     /** Stock and customer counters for one transition. Runs inside the transaction. */
-    private void applySideEffects(Order order, OrderAction action, OrderStatus from, List<StockLine> restockLines) {
+    private void applySideEffects(Order order, OrderAction action, OrderStatus from) {
         List<StockLine> lines = order.getItems().stream()
                 .map(i -> new StockLine(i.getVariantId(), i.getQuantity()))
                 .toList();
@@ -556,12 +671,9 @@ public class OrderService {
             }
             case SHIP -> inventoryService.deduct(lines, ref);
             case DELIVER -> customerService.recordDelivered(order.getCustomerId(), order.getTotal());
-            case RETURN -> {
-                if (!restockLines.isEmpty()) {
-                    inventoryService.restockReturn(restockLines, ref);
-                }
-                customerService.recordReturned(order.getCustomerId());
-            }
+            // No stock here: returned units go back on the shelf when the return is received
+            // (returns module, docs/modules/RETURNS.md §5).
+            case RETURN -> customerService.recordReturned(order.getCustomerId());
             case CANCEL -> {
                 if (from == OrderStatus.CONFIRMED || from == OrderStatus.PACKED) {
                     inventoryService.release(lines, ref);
@@ -571,30 +683,12 @@ public class OrderService {
         }
     }
 
-    /**
-     * Which items go back on the shelf, and the {@code returnedRestocked} flag per item in the
-     * update. A variant in the request that is not in the order → 400.
-     */
-    private static List<StockLine> returnLines(Order order, Map<String, Boolean> restock, Update update) {
-        Set<String> inOrder = new HashSet<>();
-        order.getItems().forEach(i -> inOrder.add(i.getVariantId()));
-        int index = 0;
-        for (String variantId : restock.keySet()) {
-            if (!inOrder.contains(variantId)) {
-                throw new FieldValidationException("items[" + index + "].variantId", "is not in this order");
-            }
-            index++;
-        }
-        List<StockLine> lines = new ArrayList<>();
+    /** The old one-step return: the {@code returnedRestocked} flag per item (missing = restocked). */
+    private static void markRestocked(Order order, Map<String, Boolean> restock, Update update) {
         for (int i = 0; i < order.getItems().size(); i++) {
-            OrderItem item = order.getItems().get(i);
-            boolean back = restock.getOrDefault(item.getVariantId(), Boolean.TRUE);
+            boolean back = restock.getOrDefault(order.getItems().get(i).getVariantId(), Boolean.TRUE);
             update.set("items." + i + ".returnedRestocked", back);
-            if (back) {
-                lines.add(new StockLine(item.getVariantId(), item.getQuantity()));
-            }
         }
-        return lines;
     }
 
     /**
@@ -777,6 +871,8 @@ public class OrderService {
                 item.setUnitPrice(line.unitPrice() != null ? line.unitPrice() : v.price());
             }
             item.setQuantity(line.quantity());
+            // Nothing can be returned before the order ships, so every unit is still returnable.
+            item.setReturnableQuantity(line.quantity());
             item.setLineTotal(OrderRules.lineTotal(item.getUnitPrice(), item.getQuantity()));
             items.add(item);
         }

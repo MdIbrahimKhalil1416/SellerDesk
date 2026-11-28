@@ -278,6 +278,16 @@ public class CustomerService {
         changeStats(customerId, new Update().inc("stats.returnedOrders", 1));
     }
 
+    /**
+     * A delivered order got its first return (docs/modules/RETURNS.md §5): counted once per order,
+     * separate from {@code returnedOrders} (parcels that never reached the customer).
+     * {@code totalSpent} is not changed: refunds are not tracked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordReturnAfterDelivery(String customerId) {
+        changeStats(customerId, new Update().inc("stats.returnedAfterDeliveryOrders", 1));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordCancelled(String customerId) {
         changeStats(customerId, new Update().inc("stats.cancelledOrders", 1));

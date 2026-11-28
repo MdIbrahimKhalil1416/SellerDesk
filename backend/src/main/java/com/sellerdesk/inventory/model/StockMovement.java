@@ -35,6 +35,8 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
         @CompoundIndex(name = "shopId_productId_createdAt", def = "{'shopId': 1, 'productId': 1, 'createdAt': -1}"),
         @CompoundIndex(name = "shopId_orderId", def = "{'shopId': 1, 'orderId': 1}",
                 partialFilter = "{'orderId': {'$exists': true}}"),
+        @CompoundIndex(name = "shopId_returnId", def = "{'shopId': 1, 'returnId': 1}",
+                partialFilter = "{'returnId': {'$exists': true}}"),
         @CompoundIndex(name = "shopId_requestId", def = "{'shopId': 1, 'requestId': 1}", unique = true,
                 partialFilter = "{'requestId': {'$exists': true}}")
 })
@@ -82,6 +84,10 @@ public class StockMovement {
 
     /** Display snapshot, e.g. {@code SD-1042}. */
     private String orderNumber;
+
+    /** {@code RETURN} movements only: the return that put the units back (docs/modules/RETURNS.md §5). */
+    @Field(targetType = FieldType.OBJECT_ID)
+    private String returnId;
 
     /** Client UUID for restock / adjustment; {@code null} (not stored) for order movements. */
     private String requestId;

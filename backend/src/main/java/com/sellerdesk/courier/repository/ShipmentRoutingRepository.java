@@ -73,6 +73,17 @@ public class ShipmentRoutingRepository {
                 Sort.by("lastEventAt"), limit);
     }
 
+    /**
+     * Returns sweep (docs/modules/RETURNS.md §4): shipments that became RETURNED since
+     * {@code since}, all shops, oldest first, one page (index {@code status_updatedAt_returned}).
+     */
+    public List<ShipmentRoute> returnedSince(Instant since, int skip, int limit) {
+        Query query = new Query(Criteria.where("status").is(ShipmentStatus.RETURNED.name()).and("updatedAt").gte(since))
+                .with(Sort.by("updatedAt", "_id")).skip(skip).limit(limit);
+        query.fields().include("_id", "shopId");
+        return mongoTemplate.find(query, Document.class, "shipments").stream().map(ShipmentRoutingRepository::route).toList();
+    }
+
     /** Active shipments of one provider, for the mock to rebuild its parcels after a restart. */
     public List<Shipment> activeWithConsignment(CourierCode provider) {
         Query query = new Query(Criteria.where("active").is(true).and("provider").is(provider)

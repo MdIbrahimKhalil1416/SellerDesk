@@ -135,10 +135,11 @@ public class InventoryController {
             @Parameter(description = "DAMAGED, LOST, FOUND, COUNT_CORRECTION or OTHER")
             @RequestParam(required = false) @Pattern(regexp = "DAMAGED|LOST|FOUND|COUNT_CORRECTION|OTHER") String reasonCode,
             @RequestParam(required = false) String orderId,
+            @Parameter(description = "RETURN movements of one return") @RequestParam(required = false) String returnId,
             @Parameter(description = "2026-11-01 or 2026-11-01T10:00:00Z (inclusive)") @RequestParam(required = false) String from,
             @Parameter(description = "Same formats (exclusive)") @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return inventoryService.movements(variantId, productId, type, reasonCode, orderId, from, to, page, size);
+        return inventoryService.movements(variantId, productId, type, reasonCode, orderId, returnId, from, to, page, size);
     }
 }

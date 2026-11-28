@@ -24,16 +24,19 @@ public enum Role {
     MODERATOR(EnumSet.of(
             PRODUCT_VIEW, STOCK_VIEW,
             CUSTOMER_VIEW, CUSTOMER_EDIT,
-            ORDER_VIEW, ORDER_CREATE, ORDER_EDIT, ORDER_CONFIRM, ORDER_CLOSE, ORDER_CANCEL)),
+            ORDER_VIEW, ORDER_CREATE, ORDER_EDIT, ORDER_CONFIRM, ORDER_CLOSE, ORDER_CANCEL,
+            RETURN_VIEW, RETURN_MANAGE)),
 
     PACKER(EnumSet.of(
             PRODUCT_VIEW, STOCK_VIEW,
-            ORDER_VIEW, ORDER_FULFILL)),
+            ORDER_VIEW, ORDER_FULFILL,
+            RETURN_VIEW, RETURN_MANAGE)),
 
     ACCOUNTANT(EnumSet.of(
             PRODUCT_VIEW, STOCK_VIEW,
             CUSTOMER_VIEW,
             ORDER_VIEW, ORDER_CLOSE,
+            RETURN_VIEW,
             REPORT_VIEW));
 
     private final Set<Permission> defaults;

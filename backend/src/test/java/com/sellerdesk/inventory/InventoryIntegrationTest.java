@@ -221,7 +221,8 @@ class InventoryIntegrationTest extends MongoIntegrationTestBase {
             List<StockLine> two = List.of(new StockLine(variantId, 2));
             asOwner(() -> transactionRunner.run(() -> inventoryService.reserve(two, first)));
             asOwner(() -> transactionRunner.run(() -> inventoryService.deduct(two, first)));
-            asOwner(() -> transactionRunner.run(() -> inventoryService.restockReturn(List.of(new StockLine(variantId, 1)), first)));
+            asOwner(() -> transactionRunner.run(() -> inventoryService.restockReturn(List.of(new StockLine(variantId, 1)), first,
+                    new org.bson.types.ObjectId().toHexString())));
             asOwner(() -> transactionRunner.run(() -> inventoryService.reserve(two, second)));
             asOwner(() -> transactionRunner.run(() -> inventoryService.release(two, second)));
 

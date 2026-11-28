@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * register → email code → verify flow with unique emails. The database is wiped before each test
  * by {@link MongoIntegrationTestBase}.
  *
- * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order)</h2>
+ * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns)</h2>
  * Every new module <b>must</b> add a {@code @Nested} class at the bottom of this file, following
  * the template in {@link CrossTenantById}:
  * <ol>
@@ -1171,6 +1171,137 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
                     .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                     .andReturn().getResponse().getContentAsString();
             assertThat(responseBody).doesNotContain(shopB.shopId()).doesNotContain(consignmentOfB);
+        }
+
+        private org.bson.Document document(String collection, String id) {
+            return mongoTemplate.findById(new org.bson.types.ObjectId(id), org.bson.Document.class, collection);
+        }
+    }
+
+    @Nested
+    class Returns {
+
+        private com.sellerdesk.returns.ReturnTestApi api;
+        private String variantOfB;
+        private String orderOfB;
+        private String returnOfB;
+
+        @BeforeEach
+        void shopBHasADeliveredOrderWithAReturn() throws Exception {
+            api = new com.sellerdesk.returns.ReturnTestApi(mockMvc);
+            variantOfB = api.variantWithStock(shopB.bearer(), "B-RET-1", 10);
+            orderOfB = api.orderIn(shopB.bearer(), "DELIVERED", com.sellerdesk.returns.ReturnTestApi.line(variantOfB, 3));
+            returnOfB = api.createOk(shopB.bearer(), orderOfB, com.sellerdesk.returns.ReturnTestApi.line(variantOfB, 1));
+        }
+
+        @Test
+        void otherShopsReturnAndOrderAreNotFoundOnEveryIdEndpointAndNothingChanges() throws Exception {
+            org.bson.Document returnBefore = document("returns", returnOfB);
+            org.bson.Document orderBefore = document("orders", orderOfB);
+            org.bson.Document productBefore = mongoTemplate.findOne(new Query(), org.bson.Document.class, "products");
+
+            assertHiddenFromOtherShop("/api/v1/returns/" + returnOfB);
+            assertHiddenFromOtherShop("/api/v1/orders/" + orderOfB + "/returns");
+            String condition = com.sellerdesk.returns.ReturnTestApi.condition(variantOfB, 1, 0);
+            assertNotFoundForA(com.sellerdesk.returns.ReturnTestApi.receiveRequest(returnOfB, condition));
+            assertNotFoundForA(com.sellerdesk.returns.ReturnTestApi.closeRequest(returnOfB, "{\"returnShippingLoss\":0}"));
+            assertNotFoundForA(patch("/api/v1/returns/{id}", returnOfB).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"notes\":\"mine now\",\"version\":0}"));
+            assertNotFoundForA(com.sellerdesk.returns.ReturnTestApi.createRequest(orderOfB,
+                    com.sellerdesk.returns.ReturnTestApi.line(variantOfB, 1)));
+
+            assertThat(document("returns", returnOfB)).isEqualTo(returnBefore);
+            assertThat(document("orders", orderOfB)).isEqualTo(orderBefore);
+            assertThat(mongoTemplate.findOne(new Query(), org.bson.Document.class, "products")).isEqualTo(productBefore);
+            assertThat(mongoTemplate.count(new Query(Criteria.where("type").is("RETURN")), "stock_movements")).isZero();
+            assertThat(mongoTemplate.count(new Query(), "returns")).isOne();
+        }
+
+        @Test
+        void listsShowOnlyOwnReturnsAlsoWhenSearchingForTheOtherShopsNumberOrPhone() throws Exception {
+            String variantOfA = api.variantWithStock(shopA.bearer(), "A-RET-1", 10);
+            String orderOfA = api.orderIn(shopA.bearer(), "DELIVERED", com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 1));
+            String returnOfA = api.createOk(shopA.bearer(), orderOfA, com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 1));
+
+            // Both shops have order SD-1 and the same customer phone.
+            for (String query : List.of("", "?status=EXPECTED", "?q=SD-1", "?q=" + com.sellerdesk.order.OrderTestApi.PHONE,
+                    "?reason=WRONG_ITEM")) {
+                String found = body(get("/api/v1/returns" + query).header("Authorization", shopA.bearer()));
+                assertThat(found).as(query).contains(returnOfA).doesNotContain(returnOfB).doesNotContain(orderOfB)
+                        .contains("\"totalElements\":1");
+            }
+        }
+
+        @Test
+        void otherShopsVariantOnOwnOrderIsNotFound() throws Exception {
+            String variantOfA = api.variantWithStock(shopA.bearer(), "A-RET-2", 10);
+            String orderOfA = api.orderIn(shopA.bearer(), "DELIVERED", com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 1));
+            assertNotFoundForA(com.sellerdesk.returns.ReturnTestApi.createRequest(orderOfA,
+                    com.sellerdesk.returns.ReturnTestApi.line(variantOfB, 1)));
+            assertThat(mongoTemplate.count(new Query(), "returns")).isOne();
+        }
+
+        @Test
+        void shopIdInTheBodyIsIgnoredAndTheOtherShopsRequestIdDoesNotBlockA() throws Exception {
+            String bRequestId = document("returns", returnOfB).getString("requestId");
+            String variantOfA = api.variantWithStock(shopA.bearer(), "A-RET-3", 10);
+            String orderOfA = api.orderIn(shopA.bearer(), "DELIVERED", com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 2));
+            String json = com.sellerdesk.returns.ReturnTestApi.createJson(bRequestId, "WRONG_ITEM",
+                    ",\"shopId\":\"%s\"".formatted(shopB.shopId()), com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 1));
+
+            String created = mockMvc.perform(com.sellerdesk.returns.ReturnTestApi.createRequest(orderOfA, json)
+                            .header("Authorization", shopA.bearer()))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String returnOfA = com.sellerdesk.returns.ReturnTestApi.id(created);
+            assertThat(returnOfA).isNotEqualTo(returnOfB);
+            assertThat(document("returns", returnOfA).get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopA.shopId()));
+
+            // shopId in a receive body is ignored too.
+            mockMvc.perform(post("/api/v1/returns/{id}/receive", returnOfA).header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"shopId\":\"%s\",\"items\":[%s]}".formatted(shopB.shopId(),
+                                    com.sellerdesk.returns.ReturnTestApi.condition(variantOfA, 1, 0))))
+                    .andExpect(status().isOk());
+            assertThat(document("returns", returnOfB).getString("status")).isEqualTo("EXPECTED");
+            org.bson.Document movement = mongoTemplate.findOne(new Query(Criteria.where("type").is("RETURN")),
+                    org.bson.Document.class, "stock_movements");
+            assertThat(movement.get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopA.shopId()));
+        }
+
+        @Test
+        void courierReturnedForTheOtherShopsShipmentCreatesTheReturnOnlyThere() throws Exception {
+            var mockCourier = applicationContext.getBean(com.sellerdesk.courier.provider.mock.MockCourierProvider.class);
+            mockCourier.reset();
+            var courier = new com.sellerdesk.courier.CourierTestApi(mockMvc);
+            String shippedOfB = courier.packedOrder(shopB.bearer(), "B-RET-C")[1];
+            String consignment = com.sellerdesk.courier.CourierTestApi.consignmentId(courier.sendOk(shopB.bearer(), shippedOfB));
+            courier.webhook(consignment, "picked_up").andExpect(status().isOk());
+            String orderOfA = api.orderIn(shopA.bearer(), "SHIPPED",
+                    com.sellerdesk.returns.ReturnTestApi.line(api.variantWithStock(shopA.bearer(), "A-RET-C", 5), 1));
+            org.bson.Document orderOfABefore = document("orders", orderOfA);
+
+            // B's consignment, but the body names A's shop and A's order.
+            courier.webhook(com.sellerdesk.courier.CourierTestApi.webhookJson("ev-ret-cross", consignment, "returned",
+                            ",\"shopId\":\"%s\",\"orderId\":\"%s\"".formatted(shopA.shopId(), orderOfA)))
+                    .andExpect(status().isOk());
+
+            org.bson.Document created = mongoTemplate.findOne(new Query(Criteria.where("orderId")
+                    .is(new org.bson.types.ObjectId(shippedOfB))), org.bson.Document.class, "returns");
+            assertThat(created.get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopB.shopId()));
+            assertThat(document("orders", shippedOfB).getString("status")).isEqualTo("RETURNED");
+            assertThat(document("orders", orderOfA)).isEqualTo(orderOfABefore);
+            assertThat(mongoTemplate.count(new Query(Criteria.where("shopId")
+                    .is(new org.bson.types.ObjectId(shopA.shopId()))), "returns")).isZero();
+            assertThat(TenantContext.getShopId()).isNull();
+        }
+
+        private void assertNotFoundForA(MockHttpServletRequestBuilder request) throws Exception {
+            String responseBody = mockMvc.perform(request.header("Authorization", shopA.bearer()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(responseBody).doesNotContain(shopB.shopId());
         }
 
         private org.bson.Document document(String collection, String id) {

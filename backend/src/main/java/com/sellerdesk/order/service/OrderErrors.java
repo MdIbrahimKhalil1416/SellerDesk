@@ -20,6 +20,9 @@ public final class OrderErrors {
     public static final String INSUFFICIENT_STOCK = "INSUFFICIENT_STOCK";
     public static final String REQUEST_ID_REUSED = "REQUEST_ID_REUSED";
     public static final String SHIPMENT_ACTIVE = "SHIPMENT_ACTIVE";
+    /** Returns (docs/modules/RETURNS.md §6). */
+    public static final String ORDER_NOT_RETURNABLE = "ORDER_NOT_RETURNABLE";
+    public static final String RETURN_QUANTITY_EXCEEDED = "RETURN_QUANTITY_EXCEEDED";
 
     private OrderErrors() {
     }
@@ -38,6 +41,19 @@ public final class OrderErrors {
         return new BusinessRuleException(SHIPMENT_ACTIVE, "The order is booked with a courier. "
                 + (action == OrderAction.CANCEL ? "Cancel the shipment first."
                 : "It is shipped automatically when the courier picks it up."));
+    }
+
+    /** A return needs a SHIPPED or DELIVERED order. */
+    public static BusinessRuleException notReturnable(OrderStatus current) {
+        return new BusinessRuleException(ORDER_NOT_RETURNABLE,
+                "Only SHIPPED or DELIVERED orders can have a return (this order is " + current + ")");
+    }
+
+    /** {@code 409 RETURN_QUANTITY_EXCEEDED}, one field error per line that asks for too much. */
+    public static AppException returnQuantityExceeded(List<ApiError.FieldError> fieldErrors) {
+        String message = fieldErrors.size() == 1 ? fieldErrors.get(0).message()
+                : fieldErrors.size() + " items ask for more than can still be returned";
+        return new OrderConflict(RETURN_QUANTITY_EXCEEDED, message, fieldErrors);
     }
 
     public static BusinessRuleException notEditable(OrderStatus current) {

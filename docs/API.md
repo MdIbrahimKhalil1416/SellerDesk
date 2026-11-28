@@ -1,4 +1,4 @@
-# SellerDesk — REST API (Phase 1, courier: Phase 2)
+# SellerDesk — REST API (Phase 1, courier and returns: Phase 2)
 
 - Base path: `/api/v1`
 - JSON only. Money in **poisha** (`long`). Times in ISO-8601 UTC.
@@ -123,7 +123,7 @@ return) have no endpoint; they happen inside order status changes.
 | GET | `/inventory/variants/{variantId}` | `STOCK_VIEW` | → `{row: StockRow, recentMovements: [MovementResponse] (last 10)}` |
 | POST | `/inventory/variants/{variantId}/restock` | `STOCK_ADJUST` | `{quantity (1–100000), note?, requestId (UUID)}` → `201 {movement, stock{onHand, reserved, available}}`. First stock-in of a variant is recorded as `INITIAL`, later ones as `RESTOCK`. `409 STOCK_LIMIT_EXCEEDED` above 1,000,000 on hand. |
 | POST | `/inventory/variants/{variantId}/adjustments` | `STOCK_ADJUST` | `{quantityChange (≠0, −100000…100000), reasonCode (DAMAGED\|LOST\|FOUND\|COUNT_CORRECTION\|OTHER), note? (≤200, required for OTHER), requestId (UUID)}` → `201 {movement, stock}`. `409 INSUFFICIENT_STOCK` if a decrease would make `available < 0` (reserved units cannot be removed). |
-| GET | `/inventory/movements` | `STOCK_VIEW` | `?variantId=&productId=&type=&reasonCode=&orderId=&from=&to=&page=&size=` → page of `MovementResponse {id, productId, variantId, sku, variantName, type, onHandDelta, reservedDelta, onHandAfter, reservedAfter, availableAfter, reasonCode, note, orderId, orderNumber, createdBy{id, name}, createdAt}`, newest first |
+| GET | `/inventory/movements` | `STOCK_VIEW` | `?variantId=&productId=&type=&reasonCode=&orderId=&returnId=&from=&to=&page=&size=` → page of `MovementResponse {id, productId, variantId, sku, variantName, type, onHandDelta, reservedDelta, onHandAfter, reservedAfter, availableAfter, reasonCode, note, orderId, orderNumber, returnId, createdBy{id, name}, createdAt}`, newest first. `returnId` is set on `RETURN` movements (§8a). |
 
 A repeated `requestId` returns the first result without applying the change again; the same
 `requestId` with a different change → `409 REQUEST_ID_REUSED`. Another shop's `variantId` (or a
@@ -195,7 +195,7 @@ The body of `confirm`, `pack`, `ship` and `deliver` is optional (`note` ≤ 500)
 | POST | `/orders/{id}/pack` | `ORDER_FULFILL` | `{note?}` → `OrderResponse` |
 | POST | `/orders/{id}/ship` | `ORDER_FULFILL` | `{courierName?, trackingId?, note?}` → `OrderResponse`. Stock `DEDUCT`. |
 | POST | `/orders/{id}/deliver` | `ORDER_CLOSE` | `{note?}` → `OrderResponse`. Updates customer stats. |
-| POST | `/orders/{id}/return` | `ORDER_CLOSE` | `{reason, items?: [{variantId, restock}]}` → `OrderResponse`. From `SHIPPED` only. Items left out are restocked; only restocked items get a `RETURN` movement. |
+| POST | `/orders/{id}/return` | `ORDER_CLOSE` | `{reason, items?: [{variantId, restock}]}` → `OrderResponse`. From `SHIPPED` only. Items left out are restocked; only restocked items get a `RETURN` movement. One-step shortcut: stores a `RECEIVED` return of every unit through the Returns module (§8a), so it can never restock units that `/returns` already handles. Already `RETURNED` → `200`, nothing changes (also when a courier return is still `EXPECTED`: receive that one instead). |
 | POST | `/orders/{id}/cancel` | `ORDER_CANCEL` | `{reason}` → `OrderResponse`. From `PENDING`, `CONFIRMED`, `PACKED`; releases reserved stock. |
 | POST | `/orders/bulk-status` | permission of `action` | `{action: CONFIRM\|PACK\|SHIP\|DELIVER\|CANCEL, orderIds (1–50), note?, reason? (CANCEL), courierName?}` → `200 {action, succeeded, failed, results[{orderId, orderNumber?, ok, status?, errorCode?, message?}]}`. One transaction per order, one after the other; failures do not stop the others. Already in the target status → `ok: true`. Unknown id or another shop's order → `errorCode: NOT_FOUND`. Missing the action's permission → `403` for the whole request. Duplicate ids, `RETURN`, or `CANCEL` without `reason` → `400`. |
 | GET | `/orders/{id}/timeline` | `ORDER_VIEW` | → `[{type: STATUS\|EDIT, at, by{id, name}, from?, to?, note?, fields?, summary?}]`, oldest first |
@@ -204,7 +204,8 @@ Transitions not in the status table (`SCHEMA.md` §9) → `409 INVALID_STATUS_TR
 transition to the status the order already has → `200`, nothing changes.
 
 `OrderResponse`: `{id, orderNumber, status, source, customer{id, name, phone, address}, items[{productId,
-variantId, sku, productName, variantName, unitPrice, quantity, lineTotal, returnedRestocked, available*}],
+variantId, sku, productName, variantName, unitPrice, quantity, lineTotal, returnedRestocked, returnableQuantity,
+available*}],
 subtotal, discount, deliveryCharge, total, advancePaid, codAmount, note, shipping{courierName, trackingId},
 cancelReason, returnReason, statusHistory[{from, to, at, by{id, name}, note}], allowedActions, createdBy{id,
 name}, version, createdAt, updatedAt}`. `*` `available` (live stock) only with `STOCK_VIEW` and only while
@@ -254,8 +255,8 @@ tests; off in prod). Money in poisha.
 
 **Rules.** Only `PACKED` orders can be sent. Booking does **not** ship the order: it stays
 `PACKED` until the courier reports the pickup, then it becomes `SHIPPED` (stock `DEDUCT`).
-Courier `DELIVERED` delivers the order; courier `RETURNED` only marks the shipment (staff then call
-`POST /orders/{id}/return` with the restock choices). While an order has an active shipment
+Courier `DELIVERED` delivers the order; courier `RETURNED` creates an `EXPECTED` return (§8a) and
+the order becomes `RETURNED`; stock comes back when staff receive the return. While an order has an active shipment
 (`BOOKING`, `CREATED`, `PICKED_UP`, `IN_TRANSIT`), `POST /orders/{id}/ship` and `/cancel` (also in
 bulk) answer `409 SHIPMENT_ACTIVE`.
 
@@ -302,6 +303,46 @@ X-SD-Signature: sha256=<hex(HMAC_SHA256(COURIER_WEBHOOK_SECRET, timestamp + "." 
   `DUPLICATE`, nothing changes.
 - A status jump that is not allowed (e.g. `delivered` → `in_transit`) → `IGNORED`: stored as an
   ignored event, nothing else changes.
+
+---
+
+## 8a. Returns
+
+Full design: `modules/RETURNS.md`. Money in poisha. Status `EXPECTED → RECEIVED → CLOSED` (or
+`EXPECTED → CLOSED` with notes when the parcel never arrived).
+
+**Rules.** A return is created automatically when the courier reports a shipment `RETURNED`
+(source `COURIER`, kind `RTO`, all remaining units, reason `CUSTOMER_REFUSED`), or by staff for a
+`DELIVERED` order (kind `AFTER_DELIVERY`) or a `SHIPPED` order without an active shipment (kind
+`RTO`). A `SHIPPED` order becomes `RETURNED` when its return is created. Stock moves only when the
+return is **received**, and only for restockable units (`RETURN` movement with `returnId`);
+damaged and missing units are recorded, never restocked. All returns of an order together can
+never exceed what was ordered (`items[].returnableQuantity` on the order).
+
+| Method | Path | Auth | Request → Response |
+|--------|------|------|--------------------|
+| GET | `/returns` | `RETURN_VIEW` | `?status=&reason=&kind=&source=&from=&to=&q=&page=&size=` → page of `ReturnSummary {id, orderId, orderNumber, customerName, customerPhone, kind, source, status, reason, units, returnShippingLoss, createdAt, receivedAt}`, newest first. `status` repeatable; `from`/`to` Dhaka days, inclusive; `q` order number (`SD-1042`, `1042`) or phone. |
+| GET | `/returns/{id}` | `RETURN_VIEW` | → `ReturnResponse` |
+| GET | `/orders/{id}/returns` | `RETURN_VIEW` + `ORDER_VIEW` | → `[ReturnSummary]`, newest first |
+| POST | `/orders/{id}/returns` | `RETURN_MANAGE` | `{requestId (UUID), reason (CUSTOMER_REFUSED\|UNREACHABLE\|WRONG_ITEM\|DAMAGED\|OTHER), items: [{variantId, quantity (1–999)}] (1–50, unique), notes? (≤1000, required for OTHER), returnShippingLoss? (0–500000)}` → `201 ReturnResponse` (`EXPECTED`). Repeat `requestId` → `200` with the first return. |
+| POST | `/returns/{id}/receive` | `RETURN_MANAGE` | `{items: [{variantId, restockable, damaged}] (every item exactly once), notes?, returnShippingLoss?}` → `ReturnResponse` (`RECEIVED`). `missing = expected − restockable − damaged`. Already `RECEIVED` → `200`, nothing changes. |
+| POST | `/returns/{id}/close` | `RETURN_MANAGE` | `{returnShippingLoss?, notes?}` → `ReturnResponse` (`CLOSED`). The loss must be known (here or before). From `EXPECTED`, `notes` is required. Already `CLOSED` → `200`. |
+| PATCH | `/returns/{id}` | `RETURN_MANAGE` | `{reason?, notes?, returnShippingLoss?, version}` → `ReturnResponse`. Only sent fields change; `notes: ""` clears. Not when `CLOSED`. |
+
+`ReturnResponse`: `{id, orderId, orderNumber, customer{id, name, phone}, shipmentId, kind, source, status,
+reason, items[{productId, variantId, sku, productName, variantName, unitPrice, expectedQuantity,
+restockableQuantity, damagedQuantity, missingQuantity}], returnShippingLoss, damagedValue, notes,
+allowedActions [RECEIVE, CLOSE, EDIT], createdBy{id, name}, receivedBy?, receivedAt?, closedBy?, closedAt?,
+version, createdAt, updatedAt}`. The condition counts are `null` until received.
+
+Errors: `400 VALIDATION_FAILED` (sizes, `OTHER` without notes, duplicate variant, receive line missing /
+listed twice / more than expected, close from `EXPECTED` without notes, bad query values), `400
+MALFORMED_REQUEST` (unknown enum, decimals), `403 FORBIDDEN`, `404 NOT_FOUND` (return or order unknown or
+of another shop; variant not in the order, with `fieldErrors[items[i].variantId]`), `409
+ORDER_NOT_RETURNABLE` (order not `SHIPPED` / `DELIVERED`), `409 RETURN_QUANTITY_EXCEEDED` (`fieldErrors`,
+e.g. `"TSHIRT-M: ordered 3, already returned 2, requested 2"`), `409 SHIPMENT_ACTIVE` (the courier still
+has the parcel), `409 INVALID_RETURN_STATUS`, `409 RETURN_LOSS_REQUIRED`, `409 CONCURRENT_MODIFICATION`
+(stale `version`), `409 REQUEST_ID_REUSED`, `409 STOCK_LIMIT_EXCEEDED`.
 
 ---
 

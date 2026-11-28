@@ -26,3 +26,6 @@ sellerdesk:
     mock:
       enabled: true
       mode: OK
+  # Returns: tests run the sweep themselves (ReturnJobs).
+  returns:
+    jobs-enabled: false

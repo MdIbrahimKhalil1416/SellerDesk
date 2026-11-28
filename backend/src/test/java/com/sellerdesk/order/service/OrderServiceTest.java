@@ -86,9 +86,13 @@ class OrderServiceTest {
     private final UserService userService = mock(UserService.class);
     private final TransactionRunner transactionRunner = mock(TransactionRunner.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final ReturnHandler returnHandler = mock(ReturnHandler.class);
+    @SuppressWarnings("unchecked")
+    private final org.springframework.beans.factory.ObjectProvider<ReturnHandler> returnHandlers =
+            mock(org.springframework.beans.factory.ObjectProvider.class);
     private final OrderService service = new OrderService(orderRepository, queryRepository, new OrderMapper(currentUser),
             productService, inventoryService, customerService, shopService, settingsLookup, userService, currentUser,
-            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of());
+            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(), returnHandlers);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -97,6 +101,7 @@ class OrderServiceTest {
         when(currentUser.userId()).thenReturn(USER);
         when(userService.findInShop(USER, SHOP)).thenReturn(Optional.empty());
         when(transactionRunner.run(any())).thenAnswer(inv -> ((Supplier<Object>) inv.getArgument(0)).get());
+        when(returnHandlers.getIfAvailable()).thenReturn(returnHandler);
         when(settingsLookup.forShop(SHOP)).thenReturn(new ShopSettings(6_000, 12_000, 5, "SD"));
         when(shopService.nextOrderNumber()).thenReturn(new ShopService.OrderNumber("SD", 7));
         when(orderRepository.findByShopIdAndRequestId(eq(SHOP), anyString())).thenReturn(Optional.empty());
@@ -369,12 +374,22 @@ class OrderServiceTest {
         }
 
         @Test
-        void returnRestocksOnlyTheChosenItems() {
+        void oldReturnEndpointGoesThroughTheReturnsModule() {
             orderIs(OrderStatus.SHIPPED);
             service.returnOrder(ORDER, new com.sellerdesk.order.dto.ReturnRequest("damaged",
                     List.of(new com.sellerdesk.order.dto.ReturnRequest.Item(VARIANT, false))));
-            verify(inventoryService, never()).restockReturn(anyList(), any());
-            verify(customerService).recordReturned(CUSTOMER);
+            verify(returnHandler).returnWholeOrder(ORDER, "damaged", Map.of(VARIANT, false));
+            // Stock moves only in the returns module (when the return is received).
+            verify(inventoryService, never()).restockReturn(anyList(), any(), any());
+        }
+
+        @Test
+        void oldReturnOfADeliveredOrderIsStillAnInvalidTransition() {
+            orderIs(OrderStatus.DELIVERED);
+            assertThatThrownBy(() -> service.returnOrder(ORDER, new com.sellerdesk.order.dto.ReturnRequest("x", null)))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(e -> assertThat(((AppException) e).getCode()).isEqualTo(OrderErrors.INVALID_STATUS_TRANSITION));
+            verifyNoInteractions(returnHandler);
         }
 
         @Test
@@ -384,7 +399,7 @@ class OrderServiceTest {
             assertThatThrownBy(() -> service.returnOrder(ORDER, new com.sellerdesk.order.dto.ReturnRequest("x",
                     List.of(new com.sellerdesk.order.dto.ReturnRequest.Item(other, true)))))
                     .isInstanceOf(FieldValidationException.class);
-            verify(queryRepository, never()).updateIf(anyString(), anyString(), any(), any(), any());
+            verifyNoInteractions(returnHandler);
         }
     }
 

@@ -164,13 +164,15 @@ class ShipmentIntegrationTest extends MongoIntegrationTestBase {
     }
 
     @Test
-    void returnOnlyMarksTheShipmentThenStaffConfirmTheReturn() throws Exception {
+    void returnedShipmentCreatesAnExpectedReturnThenStaffReceiveIt() throws Exception {
         String shipment = api.sendOk(owner.bearer(), orderId);
         String consignment = CourierTestApi.consignmentId(shipment);
         api.webhook(consignment, "picked_up").andExpect(status().isOk());
         api.webhook(consignment, "returned").andExpect(status().isOk());
 
-        assertThat(OrderTestApi.statusOf(orders.fetch(owner.bearer(), orderId))).isEqualTo("SHIPPED");
+        // Returns module (docs/modules/RETURNS.md §4a): the order is RETURNED at once, stock waits.
+        assertThat(OrderTestApi.statusOf(orders.fetch(owner.bearer(), orderId))).isEqualTo("RETURNED");
+        assertThat(variantStock().getInteger("onHand")).isEqualTo(8);
         assertThat(CourierTestApi.statusOf(api.fetch(owner.bearer(), CourierTestApi.id(shipment)))).isEqualTo("RETURNED");
         mockMvc.perform(get("/api/v1/shipments?status=RETURNED").header("Authorization", owner.bearer()))
                 .andExpect(status().isOk())
@@ -179,7 +181,15 @@ class ShipmentIntegrationTest extends MongoIntegrationTestBase {
         mockMvc.perform(get("/api/v1/shipments?status=DELIVERED").header("Authorization", owner.bearer()))
                 .andExpect(jsonPath("$.totalElements").value(0));
 
-        orders.actionOk(owner.bearer(), orderId, "return");
+        String returnId = com.jayway.jsonpath.JsonPath.read(mockMvc.perform(get("/api/v1/orders/{id}/returns", orderId)
+                        .header("Authorization", owner.bearer()))
+                .andExpect(jsonPath("$[0].status").value("EXPECTED"))
+                .andReturn().getResponse().getContentAsString(), "$[0].id");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/returns/{id}/receive", returnId).header("Authorization", owner.bearer())
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"variantId\":\"%s\",\"restockable\":2,\"damaged\":0}]}".formatted(variantId)))
+                .andExpect(status().isOk());
         assertThat(variantStock().getInteger("onHand")).isEqualTo(10);
     }
 

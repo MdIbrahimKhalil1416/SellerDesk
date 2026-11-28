@@ -258,7 +258,7 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
                         .contentType(JSON).content("{\"role\":\"MODERATOR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("MODERATOR"))
-                .andExpect(jsonPath("$.permissions.length()").value(10))
+                .andExpect(jsonPath("$.permissions.length()").value(12))
                 .andExpect(jsonPath("$.invitedBy.id").value(owner.userId()));
 
         // Old token is revoked at once (tokenVersion bumped + cache evicted).
@@ -393,7 +393,7 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
     void permissionCatalog() throws Exception {
         mockMvc.perform(get("/api/v1/staff/permissions").header("Authorization", owner.bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.permissions.length()").value(16))
+                .andExpect(jsonPath("$.permissions.length()").value(18))
                 .andExpect(jsonPath("$.permissions[0].code").value("SHOP_SETTINGS"))
                 .andExpect(jsonPath("$.permissions[0].description").value("Edit shop profile and settings"))
                 .andExpect(jsonPath("$.roleDefaults.PACKER.length()").value(4))

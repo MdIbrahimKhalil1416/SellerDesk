@@ -25,6 +25,7 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
@@ -58,6 +59,7 @@ public class ShipmentEventApplier {
     private final OrderService orderService;
     private final TransactionRunner transactionRunner;
     private final CurrentUser currentUser;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     /**
@@ -115,6 +117,12 @@ public class ShipmentEventApplier {
         }
         ShipmentQueryRepository.pushEvent(update, event(now, source, to, u, key, false, u.note()));
         write(shopId, shipmentId, from, key, update);
+        if (to == ShipmentStatus.RETURNED) {
+            // Delivered to listeners only after this transaction commits (returns module creates
+            // the return in its own transaction, docs/modules/RETURNS.md §4).
+            events.publishEvent(new ShipmentReturnedEvent(shopId, shipmentId, s.getOrderId(),
+                    s.getProvider().displayName()));
+        }
 
         CourierOrderEffect effect = switch (to) {
             case PICKED_UP, IN_TRANSIT -> CourierOrderEffect.SHIP;

@@ -25,7 +25,7 @@ public class StockMovementQueryRepository {
 
     /** Filters; {@code null} = no filter. Ids must already be valid ObjectIds. */
     public record Filter(String variantId, String productId, MovementType type, AdjustmentReason reasonCode,
-                         String orderId, Instant from, Instant to) {
+                         String orderId, String returnId, Instant from, Instant to) {
     }
 
     public record Result(List<StockMovement> content, long totalElements) {
@@ -43,6 +43,9 @@ public class StockMovementQueryRepository {
         }
         if (filter.orderId() != null) {
             criteria = criteria.and("orderId").is(new ObjectId(filter.orderId()));
+        }
+        if (filter.returnId() != null) {
+            criteria = criteria.and("returnId").is(new ObjectId(filter.returnId()));
         }
         if (filter.type() != null) {
             criteria = criteria.and("type").is(filter.type());

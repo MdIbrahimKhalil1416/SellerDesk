@@ -27,6 +27,6 @@ public record CustomerResponse(
 
     /** @param totalSpent poisha, sum of delivered order totals */
     public record StatsResponse(int totalOrders, int deliveredOrders, int returnedOrders, int cancelledOrders,
-                                long totalSpent, Instant lastOrderAt) {
+                                int returnedAfterDeliveryOrders, long totalSpent, Instant lastOrderAt) {
     }
 }

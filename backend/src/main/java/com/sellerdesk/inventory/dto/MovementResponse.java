@@ -21,6 +21,7 @@ public record MovementResponse(
         String note,
         String orderId,
         String orderNumber,
+        String returnId,
         Actor createdBy,
         Instant createdAt) {
 

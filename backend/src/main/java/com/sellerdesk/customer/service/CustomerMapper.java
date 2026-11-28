@@ -41,6 +41,6 @@ public final class CustomerMapper {
     private static CustomerResponse.StatsResponse toStats(CustomerStats s) {
         CustomerStats stats = s != null ? s : CustomerStats.empty();
         return new CustomerResponse.StatsResponse(stats.totalOrders(), stats.deliveredOrders(), stats.returnedOrders(),
-                stats.cancelledOrders(), stats.totalSpent(), stats.lastOrderAt());
+                stats.cancelledOrders(), stats.returnedAfterDeliveryOrders(), stats.totalSpent(), stats.lastOrderAt());
     }
 }

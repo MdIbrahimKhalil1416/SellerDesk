@@ -1,4 +1,4 @@
-# SellerDesk — MongoDB Schema (Phase 1)
+# SellerDesk — MongoDB Schema (Phase 1, courier and returns: Phase 2)
 
 Collections: `shops`, `users`, `otp_tokens`, `products` (variants embedded),
 `stock_movements`, `customers`, `orders` (items embedded as snapshots).
@@ -265,6 +265,7 @@ Full design: `modules/INVENTORY.md` §3–§4 (built: `inventory.model.StockMove
 | `note` | String | N | ≤ 200; required when `reasonCode = OTHER` |
 | `orderId` | ObjectId | N | for order-driven movements |
 | `orderNumber` | String | N | display snapshot, e.g. `SD-1042` |
+| `returnId` | ObjectId | N | `RETURN` movements only: the return that was received (§9b) |
 | `requestId` | String | N | client UUID for restock / adjustment (idempotency) |
 | `createdBy` | ObjectId | Y | → `users._id` |
 | `createdByName` | String | Y | snapshot |
@@ -280,13 +281,14 @@ Full design: `modules/INVENTORY.md` §3–§4 (built: `inventory.model.StockMove
 | `RESERVE` | | +q | −q | order → CONFIRMED |
 | `RELEASE` | | −q | +q | CONFIRMED/PACKED order → CANCELLED |
 | `DEDUCT` | −q | −q | | order → SHIPPED |
-| `RETURN` | +q | | +q | order → RETURNED with `restock = true` |
+| `RETURN` | +q | | +q | a return is received: restockable units only (§9b) |
 
 **Indexes:**
 - `{ shopId: 1, variantId: 1, createdAt: -1 }`: history of one variant.
 - `{ shopId: 1, createdAt: -1 }`: shop-wide log with date filter.
 - `{ shopId: 1, productId: 1, createdAt: -1 }`: history of one product; "is this product used?".
 - `{ shopId: 1, orderId: 1 }`, partial (`orderId` exists): movements of one order.
+- `{ shopId: 1, returnId: 1 }`, partial (`returnId` exists): movements of one return.
 - `{ shopId: 1, requestId: 1 }` **unique**, partial (`requestId` exists): idempotency.
 
 Never updated or deleted. Corrections are new movements.
@@ -316,7 +318,8 @@ Full design: `modules/CUSTOMER.md` §2 (built: `customer.model.Customer`).
 | `status` | String | Y | `ACTIVE`, `ARCHIVED` (no delete) |
 | `stats.totalOrders` | Int32 | Y | orders created |
 | `stats.deliveredOrders` | Int32 | Y | |
-| `stats.returnedOrders` | Int32 | Y | |
+| `stats.returnedOrders` | Int32 | Y | orders that came back without being delivered (RTO) |
+| `stats.returnedAfterDeliveryOrders` | Int32 | Y | delivered orders with at least one return (once per order); missing = 0 |
 | `stats.cancelledOrders` | Int32 | Y | |
 | `stats.totalSpent` | Int64 | Y | poisha, sum of delivered order totals |
 | `stats.lastOrderAt` | Date | N | |
@@ -371,7 +374,10 @@ Full design: `modules/ORDER.md` §2–§4 (built: `order.model.Order`). Summary:
 
 **`OrderItem`** (snapshot, never re-read from the product): `productId`, `variantId`, `sku`,
 `productName`, `variantName`, `unitPrice` (Int64), `quantity` (Int32, 1–999), `lineTotal`
-(Int64), `returnedRestocked` (Boolean, set on return).
+(Int64), `returnedRestocked` (Boolean, set only by the one-step `POST /orders/{id}/return`),
+`returnableQuantity` (Int32, units that can still be returned: `quantity` at create / PENDING edit,
+lowered by every return with a conditional `$inc`; missing on older orders = `quantity`, set on
+their first return).
 
 **Indexes:**
 - `{ shopId: 1, orderNumber: 1 }` **unique**.
@@ -398,7 +404,7 @@ database that still has them can drop them (`db.orders.dropIndex(name)`), nothin
 | CONFIRMED → PACKED | none | | address, note |
 | PACKED → SHIPPED | `DEDUCT` each item | | note only |
 | SHIPPED → DELIVERED | none | `deliveredOrders +1`, `totalSpent += total` | none |
-| SHIPPED → RETURNED | `RETURN` per restocked item | `returnedOrders +1` | none |
+| SHIPPED → RETURNED | none here: `RETURN` for restockable units when the return is received (§9b) | `returnedOrders +1` | none |
 | PENDING → CANCELLED | none | `cancelledOrders +1` | none |
 | CONFIRMED / PACKED → CANCELLED | `RELEASE` each item | `cancelledOrders +1` | none |
 
@@ -446,10 +452,65 @@ only conditional updates that state the expected status.
 - `{ provider: 1, consignmentId: 1 }` **unique**, partial (`consignmentId` exists): webhook routing.
 - `{ status: 1, nextAttemptAt: 1 }`, partial (`status: "BOOKING"`): booking reconciler.
 - `{ active: 1, lastEventAt: 1 }`, partial (`active: true`): tracking sweep.
+- `{ status: 1, updatedAt: 1 }`, partial (`status: "RETURNED"`): returns sweep (§9b).
 
-The last three do **not** start with `shopId`: the documented exception (§10). A webhook arrives
-without a tenant, and the two jobs run for all shops. Only `ShipmentRoutingRepository` uses them,
+The last four do **not** start with `shopId`: the documented exception (§10). A webhook arrives
+without a tenant, and the jobs run for all shops. Only `ShipmentRoutingRepository` uses them,
 and it returns only `(shipmentId, shopId)`.
+
+---
+
+## 9b. `returns` (Phase 2)
+
+Full design: `modules/RETURNS.md` §2 (built: `returns.model.ReturnRecord`). Owner: `returns`.
+Inserted once, then only conditional updates that state the expected status (and for edits the
+version). Never deleted: a wrong return is closed with a note.
+
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| `_id` | ObjectId | Y | |
+| `shopId` | ObjectId | Y | |
+| `orderId` | ObjectId | Y | → `orders._id` |
+| `orderNumber` | String | Y | display snapshot, `SD-1042` |
+| `orderNumberValue` | Int64 | Y | the number alone, for search |
+| `customerId` | ObjectId | Y | snapshot from the order |
+| `customerName`, `customerPhone` | String | Y | snapshot, so the list needs no join |
+| `shipmentId` | ObjectId | N | the returned courier shipment (RTO) |
+| `kind` | String | Y | `RTO` (order was `SHIPPED`) or `AFTER_DELIVERY` |
+| `source` | String | Y | `COURIER` (automatic) or `MANUAL` |
+| `status` | String | Y | `EXPECTED`, `RECEIVED`, `CLOSED` |
+| `reason` | String | Y | `CUSTOMER_REFUSED`, `UNREACHABLE`, `WRONG_ITEM`, `DAMAGED`, `OTHER` |
+| `items` | Array\<ReturnItem\> | Y | 1–50, one per variant |
+| `returnShippingLoss` | Int64 | N | poisha, `0`–`500000`; required before `CLOSED` |
+| `notes` | String | N | ≤ 1000; required for `OTHER` and for closing an `EXPECTED` return |
+| `requestId` | String | N | client UUID of a manual create (lowercase) |
+| `createdBy`, `createdByName` | ObjectId, String | Y | a user, or the courier system actor |
+| `receivedBy`, `receivedByName`, `receivedAt` | | N | set at `RECEIVED` |
+| `closedBy`, `closedByName`, `closedAt` | | N | set at `CLOSED` |
+| `version`, `createdAt`, `updatedAt` | | Y | |
+
+**`ReturnItem`** (snapshot of the order item): `productId`, `variantId`, `sku`, `productName`,
+`variantName`, `unitPrice` (Int64), `expectedQuantity` (Int32), and from `RECEIVED` on
+`restockableQuantity`, `damagedQuantity`, `missingQuantity` (Int32; sum = expected).
+
+**Indexes:**
+- `{ shopId: 1, status: 1, createdAt: -1, _id: -1 }`: status tabs.
+- `{ shopId: 1, createdAt: -1, _id: -1 }`: default list, date range, search.
+- `{ shopId: 1, orderId: 1, createdAt: -1 }`: returns of one order.
+- `{ shopId: 1, shipmentId: 1 }` **unique**, partial (`shipmentId` exists): one return per returned
+  shipment (a repeated courier event or the sweep cannot create a second one).
+- `{ shopId: 1, requestId: 1 }` **unique**, partial (`requestId` exists): idempotent manual create.
+- `{ shopId: 1, reason: 1, createdAt: -1, _id: -1 }`: reason filter.
+- `{ shopId: 1, customerId: 1, createdAt: -1 }`: returns of one customer.
+
+**Side effects** (all in one transaction with the return write): create → order
+`items[].returnableQuantity −q` (conditional), a `SHIPPED` order → `RETURNED` with
+`returnedOrders +1`, a `DELIVERED` order's first return → `returnedAfterDeliveryOrders +1`;
+receive → one `RETURN` movement per restockable variant.
+
+`migrations` (platform, not tenant-owned): one marker document per one-time data change, e.g.
+`{_id: "2026-11-29-return-permissions", at}` (existing users got `RETURN_VIEW` / `RETURN_MANAGE`
+from their role defaults once).
 
 ---
 

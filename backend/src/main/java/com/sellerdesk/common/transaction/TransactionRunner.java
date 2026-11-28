@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -47,6 +48,8 @@ public class TransactionRunner {
     private static final Duration MAX_PAUSE = Duration.ofMillis(100);
 
     private final TransactionTemplate transactionTemplate;
+    /** Same manager, {@code REQUIRES_NEW}: for work started from an after-commit listener. */
+    private final TransactionTemplate newTransactionTemplate;
     private final int maxAttempts;
     private final Duration maxRetryTime;
 
@@ -58,16 +61,32 @@ public class TransactionRunner {
     /** For tests: other limits. */
     TransactionRunner(TransactionTemplate transactionTemplate, int maxAttempts, Duration maxRetryTime) {
         this.transactionTemplate = transactionTemplate;
+        this.newTransactionTemplate = new TransactionTemplate(transactionTemplate.getTransactionManager(), transactionTemplate);
+        this.newTransactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.maxAttempts = maxAttempts;
         this.maxRetryTime = maxRetryTime;
     }
 
     /** Runs {@code work} in a transaction; commits if it returns, rolls back if it throws. */
     public <T> T run(Supplier<T> work) {
+        return run(transactionTemplate, work);
+    }
+
+    /**
+     * Like {@link #run}, but always in a <b>new</b> transaction ({@code REQUIRES_NEW}). Needed in an
+     * {@code @TransactionalEventListener(AFTER_COMMIT)}: there the old transaction is committed but
+     * still bound to the thread, and writes that simply "join" it would never be committed
+     * (docs/modules/RETURNS.md §4).
+     */
+    public <T> T runNew(Supplier<T> work) {
+        return run(newTransactionTemplate, work);
+    }
+
+    private <T> T run(TransactionTemplate template, Supplier<T> work) {
         long deadline = System.nanoTime() + maxRetryTime.toNanos();
         for (int attempt = 1; ; attempt++) {
             try {
-                return transactionTemplate.execute(status -> work.get());
+                return template.execute(status -> work.get());
             } catch (RuntimeException e) {
                 if (!isTransient(e) || attempt >= maxAttempts || System.nanoTime() > deadline) {
                     throw e;

@@ -350,7 +350,7 @@ class InventoryServiceTest {
 
             assertThat(service.release(List.of(new StockLine(VARIANT, 1)), order).get(0).getType())
                     .isEqualTo(MovementType.RELEASE);
-            assertThat(service.restockReturn(List.of(new StockLine(VARIANT, 1)), order).get(0).getType())
+            assertThat(service.restockReturn(List.of(new StockLine(VARIANT, 1)), order, new ObjectId().toHexString()).get(0).getType())
                     .isEqualTo(MovementType.RETURN);
         }
 
@@ -410,7 +410,7 @@ class InventoryServiceTest {
 
         @Test
         void movementFilterWithMalformedIdIsAnEmptyPageWithoutQuery() {
-            PageResponse<?> page = service.movements("nope", null, null, null, null, null, null, 0, 20);
+            PageResponse<?> page = service.movements("nope", null, null, null, null, null, null, null, 0, 20);
             assertThat(page.totalElements()).isZero();
             verify(movementQueryRepository, never()).search(any(), any(), anyInt(), anyInt());
         }
@@ -422,14 +422,14 @@ class InventoryServiceTest {
             ArgumentCaptor<StockMovementQueryRepository.Filter> filter =
                     ArgumentCaptor.forClass(StockMovementQueryRepository.Filter.class);
 
-            service.movements(null, null, "RESTOCK", "DAMAGED", null, "2026-11-01", "2026-11-02T06:00:00Z", 0, 20);
+            service.movements(null, null, "RESTOCK", "DAMAGED", null, null, "2026-11-01", "2026-11-02T06:00:00Z", 0, 20);
 
             verify(movementQueryRepository).search(eq(SHOP), filter.capture(), eq(0), eq(20));
             assertThat(filter.getValue().from()).isEqualTo(Instant.parse("2026-11-01T00:00:00Z"));
             assertThat(filter.getValue().to()).isEqualTo(Instant.parse("2026-11-02T06:00:00Z"));
             assertThat(filter.getValue().type()).isEqualTo(MovementType.RESTOCK);
             assertThat(filter.getValue().reasonCode()).isEqualTo(AdjustmentReason.DAMAGED);
-            assertThatThrownBy(() -> service.movements(null, null, null, null, null, "yesterday", null, 0, 20))
+            assertThatThrownBy(() -> service.movements(null, null, null, null, null, null, "yesterday", null, 0, 20))
                     .isInstanceOf(FieldValidationException.class);
         }
 

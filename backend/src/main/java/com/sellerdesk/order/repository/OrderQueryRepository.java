@@ -47,6 +47,29 @@ public class OrderQueryRepository {
         return mongoTemplate.updateFirst(new Query(criteria), update, Order.class).getMatchedCount() == 1;
     }
 
+    // ==== Returns (docs/modules/RETURNS.md §5) =============================================
+
+    /**
+     * Takes {@code quantity} units of one item for a return: {@code $inc returnableQuantity −q}
+     * <b>only if</b> at least {@code q} are still returnable. Check and change are one operation, so
+     * two parallel returns can never together take more than was sold (same idea as
+     * {@code stock.available}). An old order without the field gets it first ({@code = quantity}).
+     *
+     * @param itemQuantity the item's ordered quantity (used only for an old order without the field)
+     * @return false if fewer than {@code quantity} units are left
+     */
+    public boolean claimReturnable(String shopId, String orderId, String variantId, int itemQuantity, int quantity) {
+        ObjectId id = new ObjectId(orderId);
+        ObjectId variant = new ObjectId(variantId);
+        mongoTemplate.updateFirst(new Query(TenantCriteria.of(shopId).and("_id").is(id)
+                        .and("items").elemMatch(Criteria.where("variantId").is(variant).and("returnableQuantity").exists(false))),
+                new Update().set("items.$.returnableQuantity", itemQuantity), Order.class);
+        Query query = new Query(TenantCriteria.of(shopId).and("_id").is(id)
+                .and("items").elemMatch(Criteria.where("variantId").is(variant).and("returnableQuantity").gte(quantity)));
+        Update update = new Update().inc("items.$.returnableQuantity", -quantity).inc("version", 1);
+        return mongoTemplate.updateFirst(query, update, Order.class).getMatchedCount() == 1;
+    }
+
     // ==== List ===========================================================================
 
     /**
