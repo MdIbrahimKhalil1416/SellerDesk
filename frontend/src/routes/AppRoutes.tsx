@@ -16,6 +16,8 @@ import { VariantStockPage } from '../features/inventory/VariantStockPage'
 import { ProductCreatePage } from '../features/products/ProductCreatePage'
 import { ProductEditPage } from '../features/products/ProductEditPage'
 import { ProductListPage } from '../features/products/ProductListPage'
+import { ReturnDetailPage } from '../features/returns/ReturnDetailPage'
+import { ReturnListPage } from '../features/returns/ReturnListPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { ShipmentListPage } from '../features/shipments/ShipmentListPage'
 import { AcceptInvitePage } from '../features/staff/AcceptInvitePage'
@@ -58,6 +60,11 @@ export function AppRoutes() {
             <Route path="/orders/:id" element={<OrderDetailPage />} />
             {/* Send / cancel buttons follow ORDER_FULFILL and each shipment's allowedActions. */}
             <Route path="/shipments" element={<ShipmentListPage />} />
+          </Route>
+          {/* Receive / close buttons follow each return's allowedActions (status + RETURN_MANAGE). */}
+          <Route element={<RequirePermission permission="RETURN_VIEW" />}>
+            <Route path="/returns" element={<ReturnListPage />} />
+            <Route path="/returns/:id" element={<ReturnDetailPage />} />
           </Route>
           <Route element={<RequirePermission permission="ORDER_CREATE" />}>
             <Route path="/orders/new" element={<OrderCreatePage />} />

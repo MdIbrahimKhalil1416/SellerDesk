@@ -17,7 +17,7 @@ const PAGE_SIZE = 20
 /** What a tab is for, shown above its list. */
 const TAB_HINTS: Partial<Record<ShipmentStatus, string>> = {
   BOOKING: 'The courier has not answered yet. SellerDesk retries these automatically.',
-  RETURNED: 'Parcels the courier brought back. Open each order and use “Mark returned” to choose what goes back on the shelf.',
+  RETURNED: 'Parcels the courier brought back. Each one has a return in Returns: receive it there to choose what goes back on the shelf.',
   FAILED: 'Bookings the courier refused or never answered. Fix the order if needed and send it again.',
 }
 

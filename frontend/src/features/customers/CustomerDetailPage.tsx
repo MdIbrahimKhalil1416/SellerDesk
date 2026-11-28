@@ -275,10 +275,16 @@ function StatsTiles({ customer }: { customer: Customer }) {
   return (
     <section>
       <h2 className="mb-3 font-semibold text-slate-900">Orders</h2>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <Tile label="Total" value={String(s.totalOrders)} />
         <Tile label="Delivered" value={String(s.deliveredOrders)} />
-        <Tile label="Returned" value={String(s.returnedOrders)} warn={s.returnedOrders > 0} />
+        <Tile label="Returned" value={String(s.returnedOrders)} warn={s.returnedOrders > 0} hint="Not delivered" />
+        <Tile
+          label="Returned later"
+          value={String(s.returnedAfterDeliveryOrders ?? 0)}
+          warn={(s.returnedAfterDeliveryOrders ?? 0) > 0}
+          hint="After delivery"
+        />
         <Tile label="Cancelled" value={String(s.cancelledOrders)} warn={s.cancelledOrders > 0} />
         <Tile label="Spent" value={formatTaka(s.totalSpent)} hint="Delivered orders" />
         <Tile label="Last order" value={last} />

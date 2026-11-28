@@ -12,6 +12,7 @@ import type { Order, OrderAction } from '../../types/order'
 import type { SendShipmentRequest } from '../../types/shipment'
 import { usePermissions } from '../auth/usePermissions'
 import { ZONE_LABELS } from '../customers/customerForm'
+import { OrderReturnsPanel } from '../returns/components/OrderReturnsPanel'
 import { SendToCourierDialog } from '../shipments/components/ShipmentDialogs'
 import { ShipmentPanel } from '../shipments/components/ShipmentPanel'
 import { useOrderShipments, useSendShipment } from '../shipments/queries'
@@ -126,7 +127,11 @@ function OrderDetail({ order }: { order: Order }) {
   // hide them. Sending needs a PACKED order, ORDER_FULFILL and no active booking; it is offered
   // only once the bookings are loaded, so we never offer it for an order that is already booked.
   const hasActiveShipment = shipments.data?.some((s) => isActiveShipment(s.status)) ?? false
-  const orderActions = order.allowedActions.filter((a) => !(hasActiveShipment && (a === 'SHIP' || a === 'CANCEL')))
+  // Users who manage returns use "Create return" (Returns card) instead of the one-step
+  // "Mark returned", so they never see two ways to do the same thing.
+  const orderActions = order.allowedActions.filter(
+    (a) => !(hasActiveShipment && (a === 'SHIP' || a === 'CANCEL')) && !(a === 'RETURN' && can('RETURN_MANAGE')),
+  )
   const canSend = order.status === 'PACKED' && can('ORDER_FULFILL') && shipments.isSuccess && !hasActiveShipment
   const busy = action.isPending || send.isPending
 
@@ -203,6 +208,8 @@ function OrderDetail({ order }: { order: Order }) {
         <div className="space-y-6">
           <ItemsSection order={order} shortItems={shortItems} />
           <ShipmentPanel order={order} />
+          {/* Rendered only once the bookings are known: a SHIPPED order with an active booking gets no "Create return". */}
+          {shipments.isSuccess && <OrderReturnsPanel order={order} hasActiveShipment={hasActiveShipment} />}
           <OrderTimeline orderId={order.id} />
         </div>
         <div className="space-y-6">
@@ -304,6 +311,11 @@ function ItemsSection({ order, shortItems }: { order: Order; shortItems: Map<num
                 {!short && !lowNow && item.available !== undefined && <p className="text-xs text-slate-500">{item.available} available</p>}
                 {item.returnedRestocked !== null && (
                   <p className="text-xs text-slate-500">{item.returnedRestocked ? 'Returned to stock' : 'Not restocked (damaged)'}</p>
+                )}
+                {item.returnedRestocked === null && item.returnableQuantity < item.quantity && (
+                  <p className="text-xs text-slate-500">
+                    {item.quantity - item.returnableQuantity} of {item.quantity} returned
+                  </p>
                 )}
               </div>
               <div className="text-right text-sm tabular-nums">

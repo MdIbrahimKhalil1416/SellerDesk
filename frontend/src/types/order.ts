@@ -24,8 +24,10 @@ export interface OrderItem {
   unitPrice: number
   quantity: number
   lineTotal: number
-  /** Set on return: was this item put back on the shelf? */
+  /** Set by the one-step "Mark returned": was this item put back on the shelf? */
   returnedRestocked: boolean | null
+  /** Units that can still be returned (quantity minus all returns). */
+  returnableQuantity: number
   /** Live stock; only with STOCK_VIEW and only while PENDING. */
   available?: number
 }

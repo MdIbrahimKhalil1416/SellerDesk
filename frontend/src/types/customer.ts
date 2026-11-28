@@ -25,7 +25,10 @@ export interface CustomerAddress {
 export interface CustomerStats {
   totalOrders: number
   deliveredOrders: number
+  /** Orders that came back without being delivered (RTO). */
   returnedOrders: number
+  /** Delivered orders with at least one return, counted once per order. */
+  returnedAfterDeliveryOrders: number
   cancelledOrders: number
   totalSpent: number
   lastOrderAt: string | null

@@ -105,6 +105,13 @@ export const ShieldIcon = () => (
     <path d="m9 12 2 2 4-4" />
   </Icon>
 )
+/** U-turn arrow: returns. */
+export const ReturnIcon = () => (
+  <Icon>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icon>
+)
 /** Delivery truck: courier / shipments. */
 export const TruckIcon = () => (
   <Icon>

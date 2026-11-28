@@ -60,6 +60,8 @@ export interface Movement {
   note: string | null
   orderId: string | null
   orderNumber: string | null
+  /** RETURN movements: the return that put the units back. */
+  returnId: string | null
   createdBy: { id: string; name: string }
   createdAt: string
 }

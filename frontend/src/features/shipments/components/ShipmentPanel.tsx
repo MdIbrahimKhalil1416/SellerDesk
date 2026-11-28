@@ -221,8 +221,11 @@ function StatusNote({ shipment, cancelReason, orderStatus }: { shipment: Shipmen
     case 'CANCELLED':
       return <p className="text-slate-600">Booking cancelled{cancelReason ? `: ${cancelReason}` : ''}.</p>
     case 'RETURNED':
-      return orderStatus === 'SHIPPED' ? (
-        <Alert tone="info">The courier returned the parcel. Use “Mark returned” to confirm the return and choose which items go back on the shelf.</Alert>
+      // The returns module creates the return by itself; stock comes back when it is received.
+      return orderStatus === 'RETURNED' ? (
+        <Alert tone="info">The courier returned the parcel. Open its return below when the parcel arrives and record which items go back on the shelf.</Alert>
+      ) : orderStatus === 'SHIPPED' ? (
+        <Alert tone="info">The courier returned the parcel. Its return is being created; reload in a moment.</Alert>
       ) : null
     case 'DELIVERED':
       return shipment.codMismatch ? (
