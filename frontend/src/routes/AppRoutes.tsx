@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
+import { FullPageSpinner } from '../components/FullPageSpinner'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -31,6 +33,9 @@ import { AuthLayout } from '../layouts/AuthLayout'
 import { ProtectedRoute } from './ProtectedRoute'
 import { PublicOnlyRoute } from './PublicOnlyRoute'
 import { RequirePermission } from './RequirePermission'
+
+// Loaded on first visit: the chart library is large and most users never open this page.
+const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
 
 export function AppRoutes() {
   return (
@@ -77,6 +82,17 @@ export function AppRoutes() {
             <Route path="/cod" element={<CodPage />} />
             <Route path="/cod/settlements" element={<SettlementListPage />} />
             <Route path="/cod/settlements/:id" element={<SettlementDetailPage />} />
+          </Route>
+          {/* Read-only numbers; links to COD / inventory appear only with those permissions. */}
+          <Route element={<RequirePermission permission="ANALYTICS_VIEW" />}>
+            <Route
+              path="/analytics"
+              element={
+                <Suspense fallback={<FullPageSpinner />}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
           </Route>
           <Route element={<RequirePermission permission="ORDER_CREATE" />}>
             <Route path="/orders/new" element={<OrderCreatePage />} />

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BoxIcon, CashIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon, OrdersIcon, ReturnIcon, SettingsIcon, ShieldIcon, TruckIcon, UsersIcon } from '../components/icons'
+import { BoxIcon, CashIcon, ChartIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon, OrdersIcon, ReturnIcon, SettingsIcon, ShieldIcon, TruckIcon, UsersIcon } from '../components/icons'
 import { Spinner } from '../components/ui/Spinner'
 import { useAuth } from '../features/auth/authContext'
 import { useShop } from '../features/settings/queries'
@@ -20,6 +20,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: <HomeIcon /> },
+  { label: 'Analytics', to: '/analytics', icon: <ChartIcon />, permission: 'ANALYTICS_VIEW' },
   { label: 'Orders', to: '/orders', icon: <OrdersIcon />, permission: 'ORDER_VIEW' },
   { label: 'Shipments', to: '/shipments', icon: <TruckIcon />, permission: 'ORDER_VIEW' },
   { label: 'Returns', to: '/returns', icon: <ReturnIcon />, permission: 'RETURN_VIEW' },
