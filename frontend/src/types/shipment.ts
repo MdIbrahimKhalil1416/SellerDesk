@@ -38,6 +38,13 @@ export interface Shipment {
   collectedAmount: number | null
   codMismatch: boolean
   courierFee: number | null
+  /** COD (docs/API.md §8b), poisha: delivery charge and COD commission on delivery, return fee on return. */
+  courierCharge: number | null
+  codFee: number | null
+  returnFee: number | null
+  /** Signed: what the courier owes for this parcel; null while a fee is unknown. */
+  expectedPayout: number | null
+  settlementId: string | null
   recipient: { name: string; phone: string; address: Address }
   note: string | null
   failureReason: string | null

@@ -105,6 +105,14 @@ export const ShieldIcon = () => (
     <path d="m9 12 2 2 4-4" />
   </Icon>
 )
+/** Banknote: COD / courier payouts. */
+export const CashIcon = () => (
+  <Icon>
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6.5 9.5v5M17.5 9.5v5" />
+  </Icon>
+)
 /** U-turn arrow: returns. */
 export const ReturnIcon = () => (
   <Icon>

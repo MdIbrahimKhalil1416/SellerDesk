@@ -20,6 +20,8 @@ export type Permission =
   | 'ORDER_CANCEL'
   | 'RETURN_VIEW'
   | 'RETURN_MANAGE'
+  | 'COD_VIEW'
+  | 'COD_MANAGE'
   | 'REPORT_VIEW'
 
 export type UserStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'DISABLED'

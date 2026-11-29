@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BoxIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon, OrdersIcon, ReturnIcon, SettingsIcon, ShieldIcon, TruckIcon, UsersIcon } from '../components/icons'
+import { BoxIcon, CashIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon, OrdersIcon, ReturnIcon, SettingsIcon, ShieldIcon, TruckIcon, UsersIcon } from '../components/icons'
 import { Spinner } from '../components/ui/Spinner'
 import { useAuth } from '../features/auth/authContext'
 import { useShop } from '../features/settings/queries'
@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
   { label: 'Orders', to: '/orders', icon: <OrdersIcon />, permission: 'ORDER_VIEW' },
   { label: 'Shipments', to: '/shipments', icon: <TruckIcon />, permission: 'ORDER_VIEW' },
   { label: 'Returns', to: '/returns', icon: <ReturnIcon />, permission: 'RETURN_VIEW' },
+  { label: 'COD', to: '/cod', icon: <CashIcon />, permission: 'COD_VIEW' },
   { label: 'Products', to: '/products', icon: <BoxIcon />, permission: 'PRODUCT_VIEW' },
   { label: 'Inventory', to: '/inventory', icon: <LayersIcon />, permission: 'STOCK_VIEW' },
   { label: 'Customers', to: '/customers', icon: <UsersIcon />, permission: 'CUSTOMER_VIEW' },

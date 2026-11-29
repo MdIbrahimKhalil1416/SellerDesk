@@ -5,6 +5,9 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { CodPage } from '../features/cod/CodPage'
+import { SettlementDetailPage } from '../features/cod/SettlementDetailPage'
+import { SettlementListPage } from '../features/cod/SettlementListPage'
 import { CustomerCreatePage } from '../features/customers/CustomerCreatePage'
 import { CustomerDetailPage } from '../features/customers/CustomerDetailPage'
 import { CustomerListPage } from '../features/customers/CustomerListPage'
@@ -65,6 +68,12 @@ export function AppRoutes() {
           <Route element={<RequirePermission permission="RETURN_VIEW" />}>
             <Route path="/returns" element={<ReturnListPage />} />
             <Route path="/returns/:id" element={<ReturnDetailPage />} />
+          </Route>
+          {/* Selection, create and payment buttons need COD_MANAGE and follow each settlement's allowedActions. */}
+          <Route element={<RequirePermission permission="COD_VIEW" />}>
+            <Route path="/cod" element={<CodPage />} />
+            <Route path="/cod/settlements" element={<SettlementListPage />} />
+            <Route path="/cod/settlements/:id" element={<SettlementDetailPage />} />
           </Route>
           <Route element={<RequirePermission permission="ORDER_CREATE" />}>
             <Route path="/orders/new" element={<OrderCreatePage />} />

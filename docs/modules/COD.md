@@ -10,7 +10,8 @@ list and often never notice a missing ৳500. This module:
 3. records what was really received, shows the difference, and lets them mark a dispute;
 4. shows how much COD is still **outstanding** per courier.
 
-Status: **backend built** (2026-11-29), frontend not yet. Backend package `com.sellerdesk.cod`, plus
+Status: **backend and frontend built** (2026-11-29). Frontend `features/cod` (`/cod`, `/cod/settlements`,
+`/cod/settlements/:id`). Backend package `com.sellerdesk.cod`, plus
 `courier.service.CodShipments` / `CodPayout` and `courier.provider.mock.MockFees`. Built as designed, with
 these small additions (also reflected below):
 - a settlement must add up to a positive amount (`409 SETTLEMENT_NOT_POSITIVE`): a returns-only

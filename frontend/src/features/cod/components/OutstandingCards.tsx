@@ -1,0 +1,67 @@
+import { Alert } from '../../../components/ui/Alert'
+import { Button } from '../../../components/ui/Button'
+import { formatTaka } from '../../../lib/money'
+import { COURIER_LABELS } from '../../shipments/shipmentLabels'
+import { codErrorMessage } from '../codErrors'
+import { useOutstanding } from '../queries'
+
+/**
+ * One card per courier: how much COD it still owes, split into shipments not in any settlement
+ * yet and what open settlements still lack.
+ */
+export function OutstandingCards() {
+  const summary = useOutstanding()
+
+  if (summary.isPending) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading outstanding COD">
+        {Array.from({ length: 2 }, (_, i) => (
+          <div key={i} className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        ))}
+      </div>
+    )
+  }
+  if (summary.isError) {
+    return (
+      <Alert tone="error">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{codErrorMessage(summary.error, 'Could not load the outstanding COD.')}</span>
+          <Button variant="secondary" onClick={() => void summary.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </Alert>
+    )
+  }
+  if (summary.data.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
+        Nothing outstanding: no courier owes you COD right now.
+      </p>
+    )
+  }
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {summary.data.map((o) => (
+        <section key={o.provider} className="rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-medium text-slate-500">{COURIER_LABELS[o.provider]} owes</h2>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{formatTaka(o.outstanding)}</p>
+          <dl className="mt-2 space-y-0.5 text-xs text-slate-600">
+            <div className="flex justify-between gap-2">
+              <dt>
+                {o.unsettledCount} unsettled shipment{o.unsettledCount === 1 ? '' : 's'}
+              </dt>
+              <dd className="tabular-nums">{formatTaka(o.unsettledExpected)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>
+                {o.openSettlementCount} open settlement{o.openSettlementCount === 1 ? '' : 's'}
+              </dt>
+              <dd className="tabular-nums">{formatTaka(o.openSettlementShortfall)}</dd>
+            </div>
+          </dl>
+        </section>
+      ))}
+    </div>
+  )
+}

@@ -32,9 +32,11 @@ export function poishaToTakaInput(poisha: number | null | undefined): string {
 
 const grouping = new Intl.NumberFormat('en-IN') // lakh grouping: 1,00,000
 
-/** 12345678 → "৳1,23,456.78", 45000 → "৳450". null → "—". */
+/** 12345678 → "৳1,23,456.78", 45000 → "৳450", -6050 → "−৳60.50". null → "—". */
 export function formatTaka(poisha: number | null | undefined): string {
   if (poisha === null || poisha === undefined) return '—'
+  // Negative amounts (a courier deduction, a shortfall) keep the same digits with a minus sign.
+  if (poisha < 0) return `−${formatTaka(-poisha)}`
   const whole = Math.floor(poisha / 100)
   const rest = poisha % 100
   return `৳${grouping.format(whole)}${rest === 0 ? '' : `.${String(rest).padStart(2, '0')}`}`
@@ -44,4 +46,10 @@ export function formatTaka(poisha: number | null | undefined): string {
 export function formatPriceRange(min: number | null, max: number | null): string {
   if (min === null || max === null) return '—'
   return min === max ? formatTaka(min) : `${formatTaka(min)} – ${formatTaka(max)}`
+}
+
+/** A signed difference: "+৳10", "−৳5.50", "৳0". For received − expected. */
+export function formatSignedTaka(poisha: number | null | undefined): string {
+  if (poisha === null || poisha === undefined) return '—'
+  return poisha > 0 ? `+${formatTaka(poisha)}` : formatTaka(poisha)
 }
