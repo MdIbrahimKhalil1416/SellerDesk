@@ -52,6 +52,9 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
         @CompoundIndex(name = "status_updatedAt_returned", def = "{'status': 1, 'updatedAt': 1}",
                 partialFilter = "{'status': 'RETURNED'}"),
         // COD: finished shipments not yet in a settlement (docs/modules/COD.md §3, index #6).
+        // Analytics: every finished shipment in a date range (docs/modules/ANALYTICS.md §2.7).
+        @CompoundIndex(name = "shopId_finishedAt", def = "{'shopId': 1, 'finishedAt': 1}",
+                partialFilter = "{'finishedAt': {'$exists': true}}"),
         @CompoundIndex(name = "shopId_provider_settlementState_finishedAt",
                 def = "{'shopId': 1, 'provider': 1, 'settlementState': 1, 'finishedAt': -1}",
                 partialFilter = "{'settlementState': 'OPEN'}")

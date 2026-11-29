@@ -1477,6 +1477,51 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
         }
     }
 
+    @Nested
+    class Analytics {
+
+        private static final String OCT = "from=2026-10-01&to=2026-10-31";
+
+        @BeforeEach
+        void bothShopsHaveDataOnTheSameDays() {
+            new com.sellerdesk.analytics.AnalyticsSeed(mongoTemplate, shopA.shopId(), 1).seed();
+            // B: the same orders on the same days, every amount ten times bigger.
+            new com.sellerdesk.analytics.AnalyticsSeed(mongoTemplate, shopB.shopId(), 10).seed();
+        }
+
+        private long number(TestOwner owner, String path, String jsonPath) throws Exception {
+            return ((Number) com.jayway.jsonpath.JsonPath.read(
+                    body(get("/api/v1/analytics/" + path).header("Authorization", owner.bearer())), jsonPath)).longValue();
+        }
+
+        @Test
+        void eachShopSeesExactlyItsOwnNumbersOnEveryEndpoint() throws Exception {
+            // A first, then B with the same range: B must not get A's cached answer (and the other way round).
+            assertThat(number(shopA, "sales?" + OCT, "$.totals.sales")).isEqualTo(560_000);
+            assertThat(number(shopB, "sales?" + OCT, "$.totals.sales")).isEqualTo(5_600_000);
+            assertThat(number(shopA, "sales?" + OCT, "$.totals.sales")).isEqualTo(560_000);
+
+            assertThat(number(shopA, "sales?" + OCT, "$.totals.orders")).isEqualTo(6);
+            assertThat(number(shopA, "top-products?" + OCT + "&level=variant", "$.rows[0].revenue")).isEqualTo(225_000);
+            assertThat(number(shopB, "top-products?" + OCT + "&level=variant", "$.rows[0].revenue")).isEqualTo(2_250_000);
+            assertThat(number(shopA, "funnel?" + OCT, "$.created")).isEqualTo(6);
+            assertThat(number(shopA, "sources?" + OCT, "$.rows[0].sales")).isEqualTo(300_000);
+            assertThat(number(shopA, "returns?" + OCT, "$.totalLoss")).isEqualTo(12_000);
+            assertThat(number(shopB, "returns?" + OCT, "$.totalLoss")).isEqualTo(120_000);
+            assertThat(number(shopA, "couriers?" + OCT, "$.rows[0].collected")).isEqualTo(155_000);
+            assertThat(number(shopA, "overview?" + OCT, "$.deliveredRevenue")).isEqualTo(160_000);
+            assertThat(number(shopB, "overview?" + OCT, "$.deliveredRevenue")).isEqualTo(1_600_000);
+        }
+
+        @Test
+        void aShopIdInTheQueryIsIgnored() throws Exception {
+            String json = body(get("/api/v1/analytics/sales?" + OCT + "&shopId=" + shopB.shopId())
+                    .header("Authorization", shopA.bearer()));
+            assertThat(((Number) com.jayway.jsonpath.JsonPath.read(json, "$.totals.sales")).longValue()).isEqualTo(560_000);
+            assertThat(json).doesNotContain(shopB.shopId());
+        }
+    }
+
     // ---- helpers ----------------------------------------------------------------------
 
     /**

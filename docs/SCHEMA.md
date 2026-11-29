@@ -372,6 +372,7 @@ Full design: `modules/ORDER.md` §2–§4 (built: `order.model.Order`). Summary:
 | `note` | String | N | internal note, ≤ 1000 |
 | `shipping.courierName`, `shipping.trackingId` | String | N | typed at `/ship`, or set by the courier module at pickup (courier name, tracking code) |
 | `cancelReason`, `returnReason` | String | N | |
+| `deliveredAt`, `returnedAt`, `cancelledAt` | Date | N | when the order reached that final status (set by the transition; older orders backfilled once from `statusHistory`); analytics date ranges |
 | `createdBy`, `createdByName` | | Y | |
 | `version`, `createdAt`, `updatedAt` | | Y | |
 
@@ -397,6 +398,8 @@ named `shopId_status_createdAt`, `shopId_createdAt` and `shopId_customerPhone_cr
 database that still has them can drop them (`db.orders.dropIndex(name)`), nothing uses them.
 - `{ shopId: 1, requestId: 1 }` **unique**, partial (`requestId` exists): idempotent create.
 - `{ shopId: 1, "items.productId": 1 }`: "is this product used?".
+- `{ shopId: 1, deliveredAt: 1 }`, `{ shopId: 1, returnedAt: 1 }`, partial (field exists): analytics
+  "delivered / returned in a range" (`modules/ANALYTICS.md`).
 
 ### Status transitions and side effects
 

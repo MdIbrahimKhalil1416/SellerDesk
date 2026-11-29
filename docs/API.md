@@ -1,4 +1,4 @@
-# SellerDesk — REST API (Phase 1, courier, returns, COD and notifications: Phase 2)
+# SellerDesk — REST API (Phase 1, courier, returns, COD, notifications and analytics: Phase 2)
 
 - Base path: `/api/v1`
 - JSON only. Money in **poisha** (`long`). Times in ISO-8601 UTC.
@@ -429,6 +429,35 @@ contains types whose permission the user has. Read state is per user. Notificati
 Email (opt-in per shop, `settings.emailNotifications`, to the owner's login email): daily summary,
 settlement difference, and one low-stock digest per sweep. Sent in the background; a mail failure
 never fails anything (recorded on the notification, no retry).
+
+---
+
+## 9b. Analytics
+
+Full design: `modules/ANALYTICS.md`. All `GET`, permission **`ANALYTICS_VIEW`** (owner and
+accountant by default). Read-only. Money in integer poisha; rates in basis points (10000 = 100 %),
+`null` when there is nothing to divide by. Results are cached per shop for 2 minutes
+(`computedAt` says when).
+
+**Range**: `from`, `to` are Dhaka days `YYYY-MM-DD`, both inclusive, both or neither (neither = the
+last 30 days including today). `from ≤ to`, `to` not in the future, at most 366 days;
+`granularity=day` at most 92 days. Day / week / month boundaries are Asia/Dhaka; weeks start on
+Saturday. Any violation → `400 VALIDATION_FAILED` with the field.
+
+| Path | Query | Response |
+|------|-------|----------|
+| `/analytics/overview` | `from, to` | `{from, to, orders, sales, deliveredRevenue, averageOrderValue, deliveryRate, rtoRate, courierSuccessRate, codOutstanding, lowStock, outOfStock, computedAt}` |
+| `/analytics/sales` | `from, to, granularity=day\|week\|month` | `{granularity, buckets[{start, orders, cancelled, sales, deliveredOrders, deliveredRevenue, partial}], totals{orders, cancelled, sales, deliveredOrders, deliveredRevenue, averageOrderValue, returnedOrders, deliveryRate, codCollected}}`. Sales = orders created in the range, not cancelled; delivered = orders delivered in the range (by delivery date). Empty buckets are zeros; `partial` = the bucket contains today. |
+| `/analytics/top-products` | `from, to, level=product\|variant, by=revenue\|quantity, limit (1–50, default 10)` | `{rows[{productId, productName, variantId?, variantName?, sku?, quantity, revenue, orders}]}`: orders not cancelled; revenue = item line totals before the order discount; current product names |
+| `/analytics/funnel` | `from, to` | `{created, steps[{status: CREATED\|CONFIRMED\|PACKED\|SHIPPED\|DELIVERED, count, rate}], returned, cancelledBeforeShipping, stillOpen}`: orders created in the range and every status they ever reached |
+| `/analytics/sources` | `from, to` | `{rows[{source, orders, sales, delivered, deliveryRate}]}`, all five sources |
+| `/analytics/returns` | `from, to` | `{rto{count, base, rate}, afterDelivery{count, base, rate}, byReason[{kind, reason, returns, units, damaged, loss}], totalLoss}`. RTO = returned / (delivered + returned) orders finished in the range; after delivery = after-delivery returns created / orders delivered |
+| `/analytics/couriers` | `from, to` | `{rows[{provider, delivered, returned, successRate, codMismatches, collected, averageDeliveryHours}]}`: shipments finished in the range |
+| `/analytics/cod-outstanding` | — | `{couriers[...same as /cod/summary], total}` (now, not cached) |
+| `/analytics/stock` | — | `{low, out}` (now, not cached) |
+
+Errors: `400 VALIDATION_FAILED`, `403 FORBIDDEN` (no `ANALYTICS_VIEW`; `PLATFORM_ADMIN`), `401`, `503
+ANALYTICS_TIMEOUT` (a pipeline took more than 5 s: try a shorter range).
 
 ---
 

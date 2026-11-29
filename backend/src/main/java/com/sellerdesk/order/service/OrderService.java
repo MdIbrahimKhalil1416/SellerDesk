@@ -506,6 +506,16 @@ public class OrderService {
         if (action == OrderAction.CANCEL) {
             update.set("cancelReason", extras.reason());
         }
+        // One top-level date per final status, so analytics can ask "delivered in November" through
+        // an index instead of scanning statusHistory (docs/modules/ANALYTICS.md §1).
+        switch (action) {
+            case DELIVER -> update.set("deliveredAt", now);
+            case RETURN -> update.set("returnedAt", now);
+            case CANCEL -> update.set("cancelledAt", now);
+            default -> {
+                // not a final status
+            }
+        }
         if (action == OrderAction.RETURN) {
             update.set("returnReason", extras.reason());
             if (extras.restock() != null) {

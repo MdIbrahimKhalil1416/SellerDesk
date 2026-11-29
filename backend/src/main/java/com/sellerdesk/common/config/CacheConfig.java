@@ -37,6 +37,10 @@ public class CacheConfig {
      */
     public static final String SHOP_SETTINGS = "shopSettings";
 
+    /** Analytics responses per shop + metric + range (docs/modules/ANALYTICS.md §4). */
+    public static final String ANALYTICS = "analytics";
+    public static final Duration ANALYTICS_TTL = Duration.ofMinutes(2);
+
     @Bean
     CacheManagerCustomizer<CaffeineCacheManager> perCacheSettings() {
         return cacheManager -> {
@@ -47,6 +51,11 @@ public class CacheConfig {
             cacheManager.registerCustomCache(PRODUCT_LOOKUP, Caffeine.newBuilder()
                     .expireAfterWrite(Duration.ofMinutes(10))
                     .maximumSize(1000)
+                    .build());
+            // Time-based only: no eviction on writes; analytics may be up to 2 minutes behind.
+            cacheManager.registerCustomCache(ANALYTICS, Caffeine.newBuilder()
+                    .expireAfterWrite(ANALYTICS_TTL)
+                    .maximumSize(5_000)
                     .build());
             cacheManager.registerCustomCache(STAFF_PERMISSION_CATALOG, Caffeine.newBuilder()
                     .maximumSize(1)

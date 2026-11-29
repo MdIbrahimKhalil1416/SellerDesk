@@ -39,7 +39,8 @@ public class PermissionMigrations {
 
     static final List<Grant> GRANTS = List.of(
             new Grant("2026-11-29-return-permissions", List.of(Permission.RETURN_VIEW, Permission.RETURN_MANAGE)),
-            new Grant("2026-11-29-cod-permissions", List.of(Permission.COD_VIEW, Permission.COD_MANAGE)));
+            new Grant("2026-11-29-cod-permissions", List.of(Permission.COD_VIEW, Permission.COD_MANAGE)),
+            new Grant("2026-11-29-analytics-permissions", List.of(Permission.ANALYTICS_VIEW)));
 
     private final MongoTemplate mongoTemplate;
 

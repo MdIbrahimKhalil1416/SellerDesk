@@ -46,7 +46,12 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
         @CompoundIndex(name = "shopId_customerId_createdAt", def = "{'shopId': 1, 'customerId': 1, 'createdAt': -1}"),
         @CompoundIndex(name = "shopId_requestId", def = "{'shopId': 1, 'requestId': 1}", unique = true,
                 partialFilter = "{'requestId': {'$exists': true}}"),
-        @CompoundIndex(name = "shopId_itemsProductId", def = "{'shopId': 1, 'items.productId': 1}")
+        @CompoundIndex(name = "shopId_itemsProductId", def = "{'shopId': 1, 'items.productId': 1}"),
+        // Analytics: orders delivered / returned in a date range (docs/modules/ANALYTICS.md §2).
+        @CompoundIndex(name = "shopId_deliveredAt", def = "{'shopId': 1, 'deliveredAt': 1}",
+                partialFilter = "{'deliveredAt': {'$exists': true}}"),
+        @CompoundIndex(name = "shopId_returnedAt", def = "{'shopId': 1, 'returnedAt': 1}",
+                partialFilter = "{'returnedAt': {'$exists': true}}")
 })
 public class Order extends AuditableDocument {
 
@@ -97,6 +102,13 @@ public class Order extends AuditableDocument {
     private String cancelReason;
 
     private String returnReason;
+
+    /** When the order became DELIVERED / RETURNED / CANCELLED (analytics date ranges). */
+    private java.time.Instant deliveredAt;
+
+    private java.time.Instant returnedAt;
+
+    private java.time.Instant cancelledAt;
 
     @Field(targetType = FieldType.OBJECT_ID)
     private String createdBy;
