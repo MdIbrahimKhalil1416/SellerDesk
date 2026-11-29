@@ -22,9 +22,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ShipmentReads {
 
-    /** @param courierFee poisha, as reported by the courier; {@code null} if unknown */
+    /** @param returnFee poisha, the courier's return charge; {@code null} if unknown or not returned */
     public record ShipmentFacts(String shipmentId, String orderId, ShipmentStatus status, boolean active,
-                                Long courierFee, String providerName) {
+                                Long returnFee, String providerName) {
     }
 
     private final ShipmentRepository repository;
@@ -51,7 +51,7 @@ public class ShipmentReads {
     }
 
     private static ShipmentFacts facts(Shipment s) {
-        return new ShipmentFacts(s.getId(), s.getOrderId(), s.getStatus(), s.isActive(), s.getCourierFee(),
+        return new ShipmentFacts(s.getId(), s.getOrderId(), s.getStatus(), s.isActive(), s.effectiveReturnFee(),
                 s.getProvider().displayName());
     }
 }

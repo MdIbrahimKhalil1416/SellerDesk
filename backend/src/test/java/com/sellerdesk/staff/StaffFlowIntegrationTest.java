@@ -393,7 +393,7 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
     void permissionCatalog() throws Exception {
         mockMvc.perform(get("/api/v1/staff/permissions").header("Authorization", owner.bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.permissions.length()").value(18))
+                .andExpect(jsonPath("$.permissions.length()").value(20))
                 .andExpect(jsonPath("$.permissions[0].code").value("SHOP_SETTINGS"))
                 .andExpect(jsonPath("$.permissions[0].description").value("Edit shop profile and settings"))
                 .andExpect(jsonPath("$.roleDefaults.PACKER.length()").value(4))

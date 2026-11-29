@@ -57,6 +57,9 @@ public class Shop extends AuditableDocument {
      */
     private long orderSeq;
 
+    /** Last COD settlement number given out ({@code STL-n}), like {@link #orderSeq}. */
+    private long settlementSeq;
+
     @Version
     private Long version;
 }

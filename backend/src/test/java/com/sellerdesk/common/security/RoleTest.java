@@ -37,7 +37,8 @@ class RoleTest {
     @Test
     void accountantDefaults() {
         assertThat(Role.ACCOUNTANT.defaultPermissions()).containsExactlyInAnyOrder(
-                PRODUCT_VIEW, STOCK_VIEW, CUSTOMER_VIEW, ORDER_VIEW, ORDER_CLOSE, RETURN_VIEW, REPORT_VIEW);
+                PRODUCT_VIEW, STOCK_VIEW, CUSTOMER_VIEW, ORDER_VIEW, ORDER_CLOSE, RETURN_VIEW,
+                COD_VIEW, COD_MANAGE, REPORT_VIEW);
     }
 
     @Test

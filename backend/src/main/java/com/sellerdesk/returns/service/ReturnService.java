@@ -185,7 +185,7 @@ public class ReturnService implements ReturnHandler {
                     .orElse(null);
         }
         Long loss = request.returnShippingLoss() != null ? request.returnShippingLoss()
-                : returnedShipment == null ? null : returnedShipment.courierFee();
+                : returnedShipment == null ? null : returnedShipment.returnFee();
         String shipmentId = returnedShipment == null ? null : returnedShipment.shipmentId();
         Actor actor = actor(shopId);
         try {
@@ -263,7 +263,7 @@ public class ReturnService implements ReturnHandler {
                 ReturnRecord r = newRecord(shopId, order, claims, kindOf(claim), ReturnSource.COURIER,
                         ReturnReason.CUSTOMER_REFUSED, ReturnStatus.EXPECTED, actor);
                 r.setShipmentId(shipmentId);
-                r.setReturnShippingLoss(shipment.courierFee());
+                r.setReturnShippingLoss(shipment.returnFee());
                 return Optional.of(repository.insert(r).getId());
             });
         } catch (DuplicateKeyException e) {
@@ -298,7 +298,7 @@ public class ReturnService implements ReturnHandler {
             r.setNotes(reason);
             returnedShipment.ifPresent(s -> {
                 r.setShipmentId(s.shipmentId());
-                r.setReturnShippingLoss(s.courierFee());
+                r.setReturnShippingLoss(s.returnFee());
             });
             List<StockLine> restockLines = new ArrayList<>();
             for (ReturnItem item : r.getItems()) {

@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * register → email code → verify flow with unique emails. The database is wiped before each test
  * by {@link MongoIntegrationTestBase}.
  *
- * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns)</h2>
+ * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod)</h2>
  * Every new module <b>must</b> add a {@code @Nested} class at the bottom of this file, following
  * the template in {@link CrossTenantById}:
  * <ol>
@@ -1294,6 +1294,109 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
             assertThat(mongoTemplate.count(new Query(Criteria.where("shopId")
                     .is(new org.bson.types.ObjectId(shopA.shopId()))), "returns")).isZero();
             assertThat(TenantContext.getShopId()).isNull();
+        }
+
+        private void assertNotFoundForA(MockHttpServletRequestBuilder request) throws Exception {
+            String responseBody = mockMvc.perform(request.header("Authorization", shopA.bearer()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(responseBody).doesNotContain(shopB.shopId());
+        }
+
+        private org.bson.Document document(String collection, String id) {
+            return mongoTemplate.findById(new org.bson.types.ObjectId(id), org.bson.Document.class, collection);
+        }
+    }
+
+    @Nested
+    class CodSettlements {
+
+        private com.sellerdesk.cod.CodTestApi api;
+        private com.sellerdesk.cod.CodTestApi.Parcel parcelOfB;
+        private String settlementOfB;
+
+        @BeforeEach
+        void shopBHasASettlement() throws Exception {
+            applicationContext.getBean(com.sellerdesk.courier.provider.mock.MockCourierProvider.class).reset();
+            api = new com.sellerdesk.cod.CodTestApi(mockMvc);
+            parcelOfB = api.delivered(shopB.bearer(), "B-COD-1");
+            settlementOfB = com.sellerdesk.cod.CodTestApi.id(api.createOk(shopB.bearer(), parcelOfB.shipmentId()));
+        }
+
+        @Test
+        void otherShopsSettlementIsNotFoundOnEveryIdEndpointAndNothingChanges() throws Exception {
+            org.bson.Document before = document("cod_settlements", settlementOfB);
+            org.bson.Document shipmentBefore = document("shipments", parcelOfB.shipmentId());
+
+            assertHiddenFromOtherShop("/api/v1/cod/settlements/" + settlementOfB);
+            assertNotFoundForA(com.sellerdesk.cod.CodTestApi.paymentRequest(settlementOfB, java.util.UUID.randomUUID().toString(), 100));
+            assertNotFoundForA(com.sellerdesk.cod.CodTestApi.reasonRequest(settlementOfB, "dispute", "mine"));
+            assertNotFoundForA(post("/api/v1/cod/settlements/{id}/resolve", settlementOfB));
+            assertNotFoundForA(com.sellerdesk.cod.CodTestApi.reasonRequest(settlementOfB, "void", "mine"));
+            assertNotFoundForA(patch("/api/v1/cod/shipments/{id}/fees", parcelOfB.shipmentId())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"codFee\":0}"));
+
+            assertThat(document("cod_settlements", settlementOfB)).isEqualTo(before);
+            assertThat(document("shipments", parcelOfB.shipmentId())).isEqualTo(shipmentBefore);
+        }
+
+        @Test
+        void aSettlementWithTheOtherShopsShipmentIs404AndClaimsNothing() throws Exception {
+            // Free B's shipment again, so it would be OPEN if A could see it.
+            mockMvc.perform(com.sellerdesk.cod.CodTestApi.reasonRequest(settlementOfB, "void", "redo")
+                    .header("Authorization", shopB.bearer())).andExpect(status().isOk());
+            org.bson.Document shipmentOfB = document("shipments", parcelOfB.shipmentId());
+            com.sellerdesk.cod.CodTestApi.Parcel parcelOfA = api.delivered(shopA.bearer(), "A-COD-1");
+
+            for (List<String> ids : List.of(List.of(parcelOfB.shipmentId()), List.of(parcelOfA.shipmentId(), parcelOfB.shipmentId()))) {
+                assertNotFoundForA(com.sellerdesk.cod.CodTestApi.createRequest(java.util.UUID.randomUUID().toString(), ids, ""));
+            }
+            assertThat(document("shipments", parcelOfB.shipmentId())).isEqualTo(shipmentOfB);
+            assertThat(document("shipments", parcelOfA.shipmentId()).getString("settlementState")).isEqualTo("OPEN");
+            assertThat(mongoTemplate.count(new Query(Criteria.where("shopId")
+                    .is(new org.bson.types.ObjectId(shopA.shopId()))), "cod_settlements")).isZero();
+        }
+
+        @Test
+        void listsAndSummaryShowOnlyOwnData() throws Exception {
+            com.sellerdesk.cod.CodTestApi.Parcel settledOfA = api.delivered(shopA.bearer(), "A-COD-2");
+            com.sellerdesk.cod.CodTestApi.Parcel openOfA = api.delivered(shopA.bearer(), "A-COD-3");
+            String settlementOfA = com.sellerdesk.cod.CodTestApi.id(api.createOk(shopA.bearer(), settledOfA.shipmentId()));
+            api.delivered(shopB.bearer(), "B-COD-2"); // an OPEN shipment of B
+
+            String unsettled = body(get("/api/v1/cod/shipments/unsettled").header("Authorization", shopA.bearer()));
+            assertThat(unsettled).contains(openOfA.shipmentId()).doesNotContain(parcelOfB.shipmentId()).contains("\"totalElements\":1");
+            String settlements = body(get("/api/v1/cod/settlements").header("Authorization", shopA.bearer()));
+            assertThat(settlements).contains(settlementOfA).doesNotContain(settlementOfB).contains("\"totalElements\":1");
+            assertThat(body(get("/api/v1/cod/shipments/missing-fees").header("Authorization", shopA.bearer())))
+                    .contains("\"totalElements\":0");
+
+            String summary = body(get("/api/v1/cod/summary").header("Authorization", shopA.bearer()));
+            assertThat(summary).contains("\"unsettledCount\":1").contains("\"openSettlementCount\":1")
+                    .contains("\"unsettledExpected\":" + openOfA.expectedPayout());
+        }
+
+        @Test
+        void shopIdInTheBodyIsIgnoredAndBothShopsHaveSettlementOne() throws Exception {
+            com.sellerdesk.cod.CodTestApi.Parcel parcelOfA = api.delivered(shopA.bearer(), "A-COD-4");
+            String bRequestId = document("cod_settlements", settlementOfB).getString("requestId");
+            String created = mockMvc.perform(com.sellerdesk.cod.CodTestApi.createRequest(bRequestId,
+                            List.of(parcelOfA.shipmentId()), ",\"shopId\":\"%s\"".formatted(shopB.shopId()))
+                            .header("Authorization", shopA.bearer()))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.number").value("STL-1"))
+                    .andReturn().getResponse().getContentAsString();
+            String settlementOfA = com.sellerdesk.cod.CodTestApi.id(created);
+            assertThat(document("cod_settlements", settlementOfA).get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopA.shopId()));
+            assertThat(document("cod_settlements", settlementOfB).getLong("number")).isEqualTo(1L);
+
+            mockMvc.perform(post("/api/v1/cod/settlements/{id}/payments", settlementOfA).header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"requestId\":\"%s\",\"amount\":100,\"receivedAt\":\"2026-11-28T10:00:00Z\",\"method\":\"CASH\",\"shopId\":\"%s\"}"
+                                    .formatted(java.util.UUID.randomUUID(), shopB.shopId())))
+                    .andExpect(status().isOk());
+            assertThat(document("cod_settlements", settlementOfB).getLong("receivedAmount")).isZero();
         }
 
         private void assertNotFoundForA(MockHttpServletRequestBuilder request) throws Exception {

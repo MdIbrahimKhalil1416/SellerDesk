@@ -88,7 +88,7 @@ public class ShipmentRoutingRepository {
     public List<Shipment> activeWithConsignment(CourierCode provider) {
         Query query = new Query(Criteria.where("active").is(true).and("provider").is(provider)
                 .and("consignmentId").exists(true));
-        query.fields().include("merchantRef", "consignmentId", "trackingCode", "codAmount", "status");
+        query.fields().include("merchantRef", "consignmentId", "trackingCode", "codAmount", "status", "recipient");
         return mongoTemplate.find(query, Shipment.class);
     }
 

@@ -1,5 +1,6 @@
 package com.sellerdesk.courier.provider.mock;
 
+import com.sellerdesk.common.model.DeliveryZone;
 import com.sellerdesk.courier.model.CourierCode;
 import com.sellerdesk.courier.model.ShipmentStatus;
 import com.sellerdesk.courier.provider.BookingResult;
@@ -62,8 +63,8 @@ public class MockCourierProvider implements CourierProvider {
             "returned", Optional.of(ShipmentStatus.RETURNED),
             "cancelled", Optional.of(ShipmentStatus.CANCELLED));
 
-    /** What the mock charges per parcel: ৳60. */
-    public static final long FEE_POISHA = 6_000;
+    /** What the mock charges for a parcel inside Dhaka (৳60); see {@link MockFees} for all charges. */
+    public static final long FEE_POISHA = MockFees.CHARGE_INSIDE_DHAKA;
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -74,16 +75,29 @@ public class MockCourierProvider implements CourierProvider {
         private final String consignmentId;
         private final String trackingCode;
         private final long codAmount;
+        private final DeliveryZone zone;
         private volatile String status = "booked";
         private volatile Instant updatedAt;
         private volatile Long collectedAmount;
 
-        Parcel(String merchantRef, String consignmentId, String trackingCode, long codAmount, Instant now) {
+        Parcel(String merchantRef, String consignmentId, String trackingCode, long codAmount, DeliveryZone zone,
+               Instant now) {
             this.merchantRef = merchantRef;
             this.consignmentId = consignmentId;
             this.trackingCode = trackingCode;
             this.codAmount = codAmount;
+            this.zone = zone;
             this.updatedAt = now;
+        }
+
+        /** Decides the mock's delivery and return charge. */
+        public DeliveryZone zone() {
+            return zone;
+        }
+
+        /** What the mock collected on delivery (the COD amount unless a test said otherwise). */
+        public long collected() {
+            return collectedAmount != null ? collectedAmount : codAmount;
         }
 
         public String merchantRef() {
@@ -139,7 +153,10 @@ public class MockCourierProvider implements CourierProvider {
         }
         // Idempotent on merchantRef: the same booking again is the same parcel.
         Parcel parcel = byMerchantRef.computeIfAbsent(command.merchantRef(), ref -> {
-            Parcel p = new Parcel(ref, newConsignmentId(), newTrackingCode(), command.codAmountPoisha(), Instant.now(clock));
+            DeliveryZone zone = command.recipient() == null || command.recipient().address() == null ? null
+                    : command.recipient().address().zone();
+            Parcel p = new Parcel(ref, newConsignmentId(), newTrackingCode(), command.codAmountPoisha(), zone,
+                    Instant.now(clock));
             byConsignment.put(p.consignmentId, p);
             return p;
         });
@@ -169,9 +186,13 @@ public class MockCourierProvider implements CourierProvider {
         if (p == null || mode == MockMode.REJECT) {
             return new TrackResult.Rejected("Mock courier: unknown consignment");
         }
+        boolean delivered = "delivered".equals(p.status);
+        boolean returned = "returned".equals(p.status);
         return new TrackResult.Ok(new CourierUpdate(map(p.status), p.status, null, p.updatedAt,
-                "delivered".equals(p.status) ? p.collectedAmount : null,
-                "delivered".equals(p.status) || "returned".equals(p.status) ? FEE_POISHA : null, null));
+                delivered ? p.collected() : null,
+                delivered ? MockFees.courierCharge(p.zone) : null,
+                delivered ? MockFees.codFee(p.collected()) : null,
+                returned ? MockFees.returnFee(p.zone) : null, null));
     }
 
     @Override
@@ -216,8 +237,19 @@ public class MockCourierProvider implements CourierProvider {
                 throw new InvalidWebhookPayloadException("time must be an ISO-8601 instant");
             }
         }
+        // Older senders use one "courierFee": the delivery charge on delivery, the return charge on return.
+        Long legacyFee = number(json, "courierFee");
+        Long courierCharge = number(json, "courierCharge");
+        Long returnFee = number(json, "returnFee");
+        if (legacyFee != null && "delivered".equals(status) && courierCharge == null) {
+            courierCharge = legacyFee;
+        }
+        if (legacyFee != null && "returned".equals(status) && returnFee == null) {
+            returnFee = legacyFee;
+        }
         CourierUpdate update = new CourierUpdate(map(status), truncate(status, 50), text(json, "eventId"), time,
-                number(json, "collectedAmount"), number(json, "courierFee"), truncate(text(json, "note"), 300));
+                number(json, "collectedAmount"), courierCharge, number(json, "codFee"), returnFee,
+                truncate(text(json, "note"), 300));
         // Any shopId / orderId in the body is deliberately not read.
         return new WebhookEvent(text(json, "consignmentId"), text(json, "merchantRef"), update);
     }
@@ -258,8 +290,8 @@ public class MockCourierProvider implements CourierProvider {
 
     /** Puts a parcel back after a restart (from our own {@code shipments}). */
     public void restore(String merchantRef, String consignmentId, String trackingCode, long codAmount,
-                        String mockStatus) {
-        Parcel p = new Parcel(merchantRef, consignmentId, trackingCode, codAmount, Instant.now(clock));
+                        DeliveryZone zone, String mockStatus) {
+        Parcel p = new Parcel(merchantRef, consignmentId, trackingCode, codAmount, zone, Instant.now(clock));
         p.status = mockStatus;
         if (byMerchantRef.putIfAbsent(merchantRef, p) == null) {
             byConsignment.put(consignmentId, p);

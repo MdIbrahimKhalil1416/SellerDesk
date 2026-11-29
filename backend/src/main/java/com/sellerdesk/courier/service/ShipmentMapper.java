@@ -26,7 +26,10 @@ public class ShipmentMapper {
                 : new ShipmentResponse.Recipient(s.getRecipient().name(), s.getRecipient().phone(), s.getRecipient().address());
         return new ShipmentResponse(s.getId(), s.getOrderId(), s.getOrderNumber(), s.getProvider(), s.getConsignmentId(),
                 s.getTrackingCode(), s.getStatus(), s.getCodAmount(), s.getCollectedAmount(),
-                Boolean.TRUE.equals(s.getCodMismatch()), s.getCourierFee(), recipient, s.getNote(), s.getFailureReason(),
+                Boolean.TRUE.equals(s.getCodMismatch()),
+                s.getStatus() == ShipmentStatus.RETURNED ? s.effectiveReturnFee() : s.effectiveCourierCharge(),
+                s.effectiveCourierCharge(), s.getCodFee(), s.effectiveReturnFee(), s.getExpectedPayout(), s.getSettlementId(),
+                recipient, s.getNote(), s.getFailureReason(),
                 Boolean.TRUE.equals(s.getNeedsManualCheck()), s.getCancelReason(), events, allowedActions(s),
                 new ShipmentResponse.Actor(s.getCreatedBy(), s.getCreatedByName()), s.getCreatedAt(), s.getUpdatedAt());
     }

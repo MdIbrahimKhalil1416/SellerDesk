@@ -1,4 +1,4 @@
-# SellerDesk — MongoDB Schema (Phase 1, courier and returns: Phase 2)
+# SellerDesk — MongoDB Schema (Phase 1, courier, returns and COD: Phase 2)
 
 Collections: `shops`, `users`, `otp_tokens`, `products` (variants embedded),
 `stock_movements`, `customers`, `orders` (items embedded as snapshots).
@@ -63,6 +63,7 @@ Not tenant-owned in the usual sense: the document's `_id` **is** the `shopId`.
 | `settings.defaultLowStockThreshold` | Int32 | Y | `0`–`100000`, default `5` |
 | `settings.orderNumberPrefix` | String | Y* | 2–6 uppercase letters/digits, default `SD`. *Missing in shops created before it existed: read as `SD` (see below). |
 | `orderSeq` | Int64 | Y | last used order number; incremented atomically |
+| `settlementSeq` | Int64 | N | last used COD settlement number (`STL-n`); incremented atomically like `orderSeq`; missing = 0 |
 | `version`, `createdAt`, `updatedAt` | | Y | |
 
 **Indexes:** `{ ownerUserId: 1 }` unique.
@@ -432,7 +433,14 @@ only conditional updates that state the expected status.
 | `status` | String | Y | `BOOKING`, `CREATED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED`, `RETURNED`, `CANCELLED`, `FAILED` |
 | `active` | Boolean | Y | `true` for `BOOKING` … `IN_TRANSIT`; for the partial indexes |
 | `codAmount` | Int64 | Y | poisha, copy of the order's `codAmount` |
-| `collectedAmount`, `courierFee` | Int64 | N | poisha, as reported by the courier |
+| `collectedAmount` | Int64 | N | poisha, as reported by the courier on delivery |
+| `courierFee` | Int64 | N | before the COD module: the one fee reported. Read only as a fallback (delivery charge / return fee), never written again |
+| `courierCharge`, `codFee` | Int64 | N | poisha, delivery charge and COD commission, set on `DELIVERED` (courier or manual entry) |
+| `returnFee` | Int64 | N | poisha, set on `RETURNED` |
+| `expectedPayout` | Int64 | N | signed: delivered `collected − courierCharge − codFee` (collected missing = `codAmount`); returned `−returnFee`. Missing while a needed fee is unknown |
+| `finishedAt` | Date | N | when the courier reported `DELIVERED` / `RETURNED` |
+| `settlementState` | String | N | `OPEN` (ready for a settlement), `IN_SETTLEMENT`; missing = not ready |
+| `settlementId` | ObjectId | N | → `cod_settlements._id`; while set, the money fields are locked |
 | `codMismatch` | Boolean | N | `collectedAmount ≠ codAmount` |
 | `recipient` | Object | Y | `{name, phone, address}` snapshot |
 | `note` | String | N | ≤ 200, for the rider |
@@ -453,6 +461,8 @@ only conditional updates that state the expected status.
 - `{ status: 1, nextAttemptAt: 1 }`, partial (`status: "BOOKING"`): booking reconciler.
 - `{ active: 1, lastEventAt: 1 }`, partial (`active: true`): tracking sweep.
 - `{ status: 1, updatedAt: 1 }`, partial (`status: "RETURNED"`): returns sweep (§9b).
+- `{ shopId: 1, provider: 1, settlementState: 1, finishedAt: -1 }`, partial (`settlementState: "OPEN"`):
+  COD unsettled list and outstanding summary (§9c).
 
 The last four do **not** start with `shopId`: the documented exception (§10). A webhook arrives
 without a tenant, and the jobs run for all shops. Only `ShipmentRoutingRepository` uses them,
@@ -510,7 +520,55 @@ receive → one `RETURN` movement per restockable variant.
 
 `migrations` (platform, not tenant-owned): one marker document per one-time data change, e.g.
 `{_id: "2026-11-29-return-permissions", at}` (existing users got `RETURN_VIEW` / `RETURN_MANAGE`
-from their role defaults once).
+from their role defaults once) and `2026-11-29-cod-permissions` (`COD_VIEW` / `COD_MANAGE`).
+
+---
+
+## 9c. `cod_settlements` (Phase 2)
+
+Full design: `modules/COD.md` §3 (built: `cod.model.Settlement`). Owner: `cod`. One document per
+courier payout. Inserted once, then only conditional updates on the version. Never deleted.
+
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| `_id` | ObjectId | Y | |
+| `shopId` | ObjectId | Y | |
+| `number` | Int64 | Y | per-shop sequence (`shops.settlementSeq`), shown as `STL-12` |
+| `provider` | String | Y | `CourierCode`; every item has it |
+| `periodFrom`, `periodTo` | Date | N | Dhaka days; default first / last `finishedAt` of the items |
+| `providerReference` | String | N | ≤ 100, the courier's payout id |
+| `items` | Array\<SettlementItem\> | Y | 1–500 snapshots; empty once `VOID` |
+| `voidedItems` | Array\<SettlementItem\> | N | `VOID` only: the items it held |
+| `itemCount` | Int32 | Y | `items.size()` at creation (the list loads no items) |
+| `expectedAmount` | Int64 | Y | Σ `items.expectedPayout`, server-computed, > 0 |
+| `payments` | Array\<Payment\> | Y | max 20 |
+| `receivedAmount` | Int64 | Y | Σ `payments.amount` |
+| `difference` | Int64 | Y | `receivedAmount − expectedAmount` |
+| `status` | String | Y | `PENDING`, `PARTIAL`, `SETTLED`, `DISPUTED`, `VOID` |
+| `disputeReason`, `voidReason` | String | N | 1–500 |
+| `notes` | String | N | ≤ 1000 |
+| `receivedAt` | Date | N | latest `payments.receivedAt` |
+| `requestId` | String | N | client UUID of the create (lowercase) |
+| `createdBy`, `createdByName`, `version`, `createdAt`, `updatedAt` | | Y | |
+
+**`SettlementItem`** (snapshot of the shipment): `shipmentId`, `orderId` (ObjectId), `orderNumber`,
+`trackingCode`, `outcome` (`DELIVERED` / `RETURNED`), `codAmount`, `collectedAmount`, `courierCharge`,
+`codFee`, `returnFee`, `expectedPayout` (Int64), `finishedAt`.
+
+**`Payment`**: `amount` (Int64, ≥ 1), `receivedAt`, `method` (`BANK`, `BKASH`, `NAGAD`, `CASH`,
+`OTHER`), `reference`, `requestId` (idempotency), `recordedBy`, `recordedByName`, `recordedAt`.
+
+**Indexes:**
+- `{ shopId: 1, number: 1 }` **unique**.
+- `{ shopId: 1, status: 1, createdAt: -1, _id: -1 }`: list by status; open sums.
+- `{ shopId: 1, provider: 1, createdAt: -1, _id: -1 }`: list by courier.
+- `{ shopId: 1, "items.shipmentId": 1 }` **unique**, partial (`items.shipmentId` exists): a shipment
+  can never be in two settlements (multikey; void settlements have no `items` and drop out).
+- `{ shopId: 1, requestId: 1 }` **unique**, partial (`requestId` exists): idempotent create.
+
+**Writes**: create = one transaction: insert, then claim the shipments with one conditional
+`updateMany` (`settlementState: OPEN → IN_SETTLEMENT`); fewer claimed than asked → rollback. Void = one
+transaction: status `VOID`, items → `voidedItems`, shipments back to `OPEN`.
 
 ---
 

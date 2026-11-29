@@ -35,6 +35,7 @@ public class MockCourierStateLoader {
             int count = 0;
             for (Shipment s : routing.activeWithConsignment(CourierCode.MOCK)) {
                 mock.restore(s.getMerchantRef(), s.getConsignmentId(), s.getTrackingCode(), s.getCodAmount(),
+                        s.getRecipient() == null || s.getRecipient().address() == null ? null : s.getRecipient().address().zone(),
                         MockCourierProvider.mockStatusOf(s.getStatus()));
                 count++;
             }

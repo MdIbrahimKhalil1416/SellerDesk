@@ -83,7 +83,10 @@ class MockCourierProviderTest {
         mock.advance(c, "delivered");
         TrackResult.Ok delivered = (TrackResult.Ok) mock.track(c);
         assertThat(delivered.update().collectedAmount()).isEqualTo(96_000);
-        assertThat(delivered.update().courierFee()).isEqualTo(MockCourierProvider.FEE_POISHA);
+        // Inside Dhaka: ৳60 delivery charge, 1 % COD fee (96000 → 960), no return fee.
+        assertThat(delivered.update().courierCharge()).isEqualTo(6_000);
+        assertThat(delivered.update().codFee()).isEqualTo(960);
+        assertThat(delivered.update().returnFee()).isNull();
 
         String other = ((BookingResult.Created) mock.createShipment(command("ref-2"))).consignmentId();
         assertThat(mock.cancel(other)).isInstanceOf(CancelResult.Ok.class);
@@ -109,6 +112,9 @@ class MockCourierProviderTest {
         assertThat(event.update().providerStatus()).isEqualTo("delivered");
         assertThat(event.update().providerEventId()).isEqualTo("e1");
         assertThat(event.update().collectedAmount()).isEqualTo(90_000);
+        // An old-style "courierFee" on a delivery is the delivery charge.
+        assertThat(event.update().courierCharge()).isEqualTo(6_000);
+        assertThat(event.update().returnFee()).isNull();
 
         HttpHeaders wrong = new HttpHeaders();
         wrong.add(WebhookSigner.TIMESTAMP_HEADER, Long.toString(ts));

@@ -120,6 +120,16 @@ public class ShopService {
         return new OrderNumber(settings.orderNumberPrefix(), shop.getOrderSeq());
     }
 
+    /**
+     * The next COD settlement number of the current shop ({@code STL-n}, docs/modules/COD.md §3).
+     * Taken outside any transaction, like order numbers: the shop document would otherwise be a
+     * write-conflict hot spot. A failed create leaves a gap.
+     */
+    public long nextSettlementNumber() {
+        return shopQueryRepository.incrementSettlementSeq(currentUser.shopId()).orElseThrow(ShopService::shopNotFound)
+                .getSettlementSeq();
+    }
+
     static ResourceNotFoundException shopNotFound() {
         return ResourceNotFoundException.of("Shop");
     }

@@ -1,4 +1,4 @@
-# SellerDesk — REST API (Phase 1, courier and returns: Phase 2)
+# SellerDesk — REST API (Phase 1, courier, returns and COD: Phase 2)
 
 - Base path: `/api/v1`
 - JSON only. Money in **poisha** (`long`). Times in ISO-8601 UTC.
@@ -273,12 +273,15 @@ bulk) answer `409 SHIPMENT_ACTIVE`.
 
 `ShipmentResponse`: `{id, orderId, orderNumber, provider, consignmentId, trackingCode, status (BOOKING |
 CREATED | PICKED_UP | IN_TRANSIT | DELIVERED | RETURNED | CANCELLED | FAILED), codAmount, collectedAmount,
-codMismatch, courierFee, recipient{name, phone, address}, note, failureReason, needsManualCheck,
+codMismatch, courierFee, courierCharge, codFee, returnFee, expectedPayout, settlementId, recipient{name, phone,
+address}, note, failureReason, needsManualCheck,
 cancelReason, events[{at, source (USER|SYSTEM|WEBHOOK|POLL), status, providerStatus, ignored, note}],
 allowedActions (TRACK, CANCEL), createdBy{id, name}, createdAt, updatedAt}`. `needsManualCheck = true`:
 SellerDesk gave up after repeated timeouts and does not know whether the courier has the parcel; check
 the courier's panel before sending again. `codMismatch = true`: the courier collected a different
-amount than `codAmount`.
+amount than `codAmount`. COD money (§8b): `courierCharge` and `codFee` (on delivery), `returnFee` (on
+return), `expectedPayout` (signed); `courierFee` is kept for older clients (the delivery charge, or the
+return fee for a returned parcel).
 
 `ShipmentSummary`: `{id, orderId, orderNumber, provider, consignmentId, trackingCode, status, codAmount,
 collectedAmount, codMismatch, failureReason, needsManualCheck, createdAt, updatedAt}`.
@@ -292,7 +295,15 @@ X-SD-Signature: sha256=<hex(HMAC_SHA256(COURIER_WEBHOOK_SECRET, timestamp + "." 
 
 {"eventId": "e-123", "consignmentId": "MOCK-0123456789", "merchantRef": "<shipment id>",
  "status": "booked|picked_up|in_transit|location_update|delivered|returned|cancelled",
- "time": "2026-11-28T10:00:00Z", "collectedAmount": 96000, "courierFee": 6000, "note": "..."}
+ "time": "2026-11-28T10:00:00Z", "collectedAmount": 96000, "courierCharge": 6000, "codFee": 960,
+ "returnFee": 6000, "note": "..."}
+```
+
+Fees in poisha: `collectedAmount`, `courierCharge`, `codFee` on `delivered`; `returnFee` on `returned`.
+An older single `courierFee` is still read (as the delivery charge on `delivered`, the return fee on
+`returned`).
+
+```
 ```
 
 - No token. The signature is checked before anything else; a timestamp more than 5 minutes off is
@@ -343,6 +354,51 @@ ORDER_NOT_RETURNABLE` (order not `SHIPPED` / `DELIVERED`), `409 RETURN_QUANTITY_
 e.g. `"TSHIRT-M: ordered 3, already returned 2, requested 2"`), `409 SHIPMENT_ACTIVE` (the courier still
 has the parcel), `409 INVALID_RETURN_STATUS`, `409 RETURN_LOSS_REQUIRED`, `409 CONCURRENT_MODIFICATION`
 (stale `version`), `409 REQUEST_ID_REUSED`, `409 STOCK_LIMIT_EXCEEDED`.
+
+---
+
+## 8b. COD reconciliation
+
+Full design: `modules/COD.md`. Money in integer poisha (a decimal → `400 MALFORMED_REQUEST`). Every
+total is computed by the server; `difference`, `status` and totals in a body are ignored.
+
+**Payout per finished courier shipment.** Delivered: `expectedPayout = collectedAmount − courierCharge −
+codFee` (no `collectedAmount` reported → `codAmount`). Returned: `expectedPayout = −returnFee`. With all
+needed fees known the shipment is *unsettled* and can go into a settlement; otherwise it is listed under
+*missing fees*. A shipment is in at most one settlement; once in one, its amounts are locked.
+
+**Settlement status.** `PENDING` (no payment), `PARTIAL` (received < expected), `SETTLED` (received ≥
+expected; more shows as a positive `difference`), `DISPUTED` (set by a person, resolvable; payments still
+allowed), `VOID` (undone, only `PENDING` without payments; its shipments become unsettled again).
+`difference = receivedAmount − expectedAmount` (negative = the courier paid less).
+
+| Method | Path | Auth | Request → Response |
+|--------|------|------|--------------------|
+| GET | `/cod/shipments/unsettled` | `COD_VIEW` | `?provider=&outcome=DELIVERED\|RETURNED&from=&to=&page=&size= (≤500)` → page of `CodShipment {shipmentId, orderId, orderNumber, trackingCode, provider, outcome, codAmount, collectedAmount, codMismatch, courierCharge, codFee, returnFee, expectedPayout, finishedAt, settlementId}`, oldest first. `from`/`to`: Dhaka days on `finishedAt`. |
+| GET | `/cod/shipments/missing-fees` | `COD_VIEW` | `?provider=&page=&size=` → page of `CodShipment` (`expectedPayout: null`) |
+| PATCH | `/cod/shipments/{id}/fees` | `COD_MANAGE` | `{collectedAmount?, courierCharge?, codFee?, returnFee?}` (each `0`–`100000000`, at least one) → `CodShipment`. Only delivered / returned shipments in no settlement: `409 SHIPMENT_LOCKED`, `409 SHIPMENT_NOT_SETTLEABLE`. |
+| POST | `/cod/settlements` | `COD_MANAGE` | `{requestId (UUID), provider, shipmentIds (1–500, unique), providerReference? (≤100), periodFrom?, periodTo? (YYYY-MM-DD), notes? (≤1000)}` → `201 Settlement` (`PENDING`, number `STL-n`). Repeat `requestId` → `200`. The total must be positive (`409 SETTLEMENT_NOT_POSITIVE`). |
+| GET | `/cod/settlements` | `COD_VIEW` | `?status=&provider=&from=&to=&page=&size=` → page of `SettlementSummary {id, number, provider, periodFrom, periodTo, itemCount, expectedAmount, receivedAmount, difference, status, createdAt}`, newest first |
+| GET | `/cod/settlements/{id}` | `COD_VIEW` | → `Settlement` |
+| POST | `/cod/settlements/{id}/payments` | `COD_MANAGE` | `{requestId (UUID), amount (1–1000000000), receivedAt (ISO instant, not in the future), method (BANK\|BKASH\|NAGAD\|CASH\|OTHER), reference? (≤100)}` → `Settlement`. Only `PENDING` / `PARTIAL` / `DISPUTED` (`409 SETTLEMENT_CLOSED`). Repeat `requestId` → recorded once. Max 20 payments. |
+| POST | `/cod/settlements/{id}/dispute` | `COD_MANAGE` | `{reason (1–500)}` → `Settlement` (`DISPUTED`). From `PENDING` / `PARTIAL` / `SETTLED`. |
+| POST | `/cod/settlements/{id}/resolve` | `COD_MANAGE` | `{note?}` → `Settlement` (status from the amounts). Only `DISPUTED`. |
+| POST | `/cod/settlements/{id}/void` | `COD_MANAGE` | `{reason (1–500)}` → `Settlement` (`VOID`). Only `PENDING` without payments. |
+| GET | `/cod/summary` | `COD_VIEW` | → `[{provider, unsettledCount, unsettledExpected, openSettlementCount, openSettlementShortfall, outstanding}]` |
+
+`Settlement`: `{id, number ("STL-12"), provider, periodFrom, periodTo, providerReference, items[{shipmentId,
+orderId, orderNumber, trackingCode, outcome, codAmount, collectedAmount, courierCharge, codFee, returnFee,
+expectedPayout, finishedAt}], expectedAmount, receivedAmount, difference, status, disputeReason, voidReason,
+notes, payments[{amount, receivedAt, method, reference, recordedBy{id, name}, recordedAt}], allowedActions
+[RECORD_PAYMENT, DISPUTE, RESOLVE, VOID], createdBy{id, name}, receivedAt (latest payment), version,
+createdAt, updatedAt}`. `items` of a `VOID` settlement are the ones it held.
+
+Errors: `400 VALIDATION_FAILED`, `400 MALFORMED_REQUEST`, `403 FORBIDDEN`, `404 NOT_FOUND` (settlement or
+shipment unknown or of another shop; for create `fieldErrors[shipmentIds[i]]`), `409
+SHIPMENT_NOT_SETTLEABLE` (in a settlement, fees missing, other courier; `fieldErrors` per id), `409
+SHIPMENT_ALREADY_SETTLED` (a parallel settlement was faster), `409 SETTLEMENT_NOT_POSITIVE`, `409
+SETTLEMENT_CLOSED`, `409 SHIPMENT_LOCKED`, `409 INVALID_SETTLEMENT_STATUS`, `409 CONCURRENT_MODIFICATION`,
+`409 REQUEST_ID_REUSED`.
 
 ---
 

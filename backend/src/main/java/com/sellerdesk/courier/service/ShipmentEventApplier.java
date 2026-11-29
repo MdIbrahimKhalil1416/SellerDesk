@@ -7,6 +7,7 @@ import com.sellerdesk.common.transaction.TransactionRunner;
 import com.sellerdesk.courier.dto.WebhookAck;
 import com.sellerdesk.courier.model.CourierCode;
 import com.sellerdesk.courier.model.EventSource;
+import com.sellerdesk.courier.model.SettlementState;
 import com.sellerdesk.courier.model.Shipment;
 import com.sellerdesk.courier.model.ShipmentEvent;
 import com.sellerdesk.courier.model.ShipmentStatus;
@@ -108,12 +109,12 @@ public class ShipmentEventApplier {
         // A real status change.
         ShipmentStatus to = u.status();
         update.set("status", to).set("active", to.active());
-        if (u.courierFee() != null) {
-            update.set("courierFee", u.courierFee());
-        }
         if (to == ShipmentStatus.DELIVERED && u.collectedAmount() != null) {
             update.set("collectedAmount", u.collectedAmount())
                     .set("codMismatch", u.collectedAmount() != s.getCodAmount());
+        }
+        if (to == ShipmentStatus.DELIVERED || to == ShipmentStatus.RETURNED) {
+            applyCodFees(s, to, u, now, update);
         }
         ShipmentQueryRepository.pushEvent(update, event(now, source, to, u, key, false, u.note()));
         write(shopId, shipmentId, from, key, update);
@@ -142,6 +143,35 @@ public class ShipmentEventApplier {
             }
         }
         return WebhookAck.Result.PROCESSED;
+    }
+
+    /**
+     * COD money of a finished shipment (docs/modules/COD.md §2): the fees the courier reported and
+     * the expected payout. With every needed fee known the shipment becomes {@code OPEN} for a
+     * settlement; otherwise it waits for a manual fee entry. A shipment already in a settlement
+     * never gets new money values (cannot happen through the status machine, checked anyway).
+     */
+    private static void applyCodFees(Shipment s, ShipmentStatus to, CourierUpdate u, Instant now, Update update) {
+        update.set("finishedAt", now);
+        if (s.getSettlementId() != null) {
+            return;
+        }
+        Long charge = to == ShipmentStatus.DELIVERED ? u.courierCharge() : null;
+        Long codFee = to == ShipmentStatus.DELIVERED ? u.codFee() : null;
+        Long returnFee = to == ShipmentStatus.RETURNED ? u.returnFee() : null;
+        setIfPresent(update, "courierCharge", charge);
+        setIfPresent(update, "codFee", codFee);
+        setIfPresent(update, "returnFee", returnFee);
+        Long payout = CodPayout.expected(to, s.getCodAmount(), u.collectedAmount(), charge, codFee, returnFee);
+        if (payout != null) {
+            update.set("expectedPayout", payout).set("settlementState", SettlementState.OPEN);
+        }
+    }
+
+    private static void setIfPresent(Update update, String field, Long value) {
+        if (value != null) {
+            update.set(field, value);
+        }
     }
 
     /** Inside the transaction we just read the document, so a miss means a parallel write: retried. */

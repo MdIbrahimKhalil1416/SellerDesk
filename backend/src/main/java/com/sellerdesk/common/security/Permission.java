@@ -28,6 +28,8 @@ public enum Permission {
     ORDER_CANCEL("→ CANCELLED"),
     RETURN_VIEW("See returns"),
     RETURN_MANAGE("Create, receive, edit and close returns"),
+    COD_VIEW("See courier COD payouts and settlements"),
+    COD_MANAGE("Create settlements, record courier payments, disputes"),
     REPORT_VIEW("Money totals on the dashboard, cost prices");
 
     private final String description;

@@ -56,6 +56,14 @@ public class ShopQueryRepository {
                 FindAndModifyOptions.options().returnNew(true), Shop.class));
     }
 
+    /** Next COD settlement number ({@code $inc settlementSeq}), atomic like {@link #incrementOrderSeq}. */
+    public Optional<Shop> incrementSettlementSeq(String shopId) {
+        Query query = new Query(Criteria.where("_id").is(shopId));
+        query.fields().include("settlementSeq");
+        return Optional.ofNullable(mongoTemplate.findAndModify(query, new Update().inc("settlementSeq", 1),
+                FindAndModifyOptions.options().returnNew(true), Shop.class));
+    }
+
     private Optional<Shop> findAndModify(String shopId, Update update, Instant now, boolean returnNew) {
         // Find-and-modify is one atomic step on the server: no other write can slip in between.
         update.set("updatedAt", now).inc("version", 1);

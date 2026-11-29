@@ -84,10 +84,12 @@ public class MockCourierSimulator {
             payload.put("status", status);
             payload.put("time", Instant.now(clock).toString());
             if ("delivered".equals(status)) {
-                payload.put("collectedAmount", parcel.codAmount());
+                payload.put("collectedAmount", parcel.collected());
+                payload.put("courierCharge", MockFees.courierCharge(parcel.zone()));
+                payload.put("codFee", MockFees.codFee(parcel.collected()));
             }
-            if ("delivered".equals(status) || "returned".equals(status)) {
-                payload.put("courierFee", MockCourierProvider.FEE_POISHA);
+            if ("returned".equals(status)) {
+                payload.put("returnFee", MockFees.returnFee(parcel.zone()));
             }
             byte[] body = objectMapper.writeValueAsString(payload).getBytes(StandardCharsets.UTF_8);
             long ts = Instant.now(clock).getEpochSecond();

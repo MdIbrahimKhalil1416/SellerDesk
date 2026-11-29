@@ -200,6 +200,8 @@ moderator extra rights without inventing a new role.
 | `ORDER_CANCEL` | → CANCELLED |
 | `RETURN_VIEW` | See returns (`modules/RETURNS.md`) |
 | `RETURN_MANAGE` | Create, receive, edit and close returns |
+| `COD_VIEW` | See courier COD payouts and settlements (`modules/COD.md`) |
+| `COD_MANAGE` | Create settlements, record courier payments, disputes |
 | `REPORT_VIEW` | Money totals on the dashboard, cost prices |
 
 ### Default permissions per role
@@ -223,6 +225,8 @@ moderator extra rights without inventing a new role.
 | `ORDER_CANCEL`  | ✓ | ✓ | | |
 | `RETURN_VIEW`   | ✓ | ✓ | ✓ | ✓ |
 | `RETURN_MANAGE` | ✓ | ✓ | ✓ | |
+| `COD_VIEW`      | ✓ | | | ✓ |
+| `COD_MANAGE`    | ✓ | | | ✓ |
 | `REPORT_VIEW`   | ✓ | | | ✓ |
 
 Rules:

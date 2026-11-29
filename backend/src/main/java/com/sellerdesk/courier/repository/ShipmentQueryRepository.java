@@ -45,6 +45,17 @@ public class ShipmentQueryRepository {
         return mongoTemplate.updateFirst(new Query(criteria), update, Shipment.class).getMatchedCount() == 1;
     }
 
+    /**
+     * Like {@link #updateIf}, but only while the shipment is in no COD settlement (its money fields
+     * are locked once it is, docs/modules/COD.md §6).
+     */
+    public boolean updateIfNotInSettlement(String shopId, String shipmentId, ShipmentStatus expectedStatus, Update update) {
+        Criteria criteria = TenantCriteria.of(shopId).and("_id").is(new ObjectId(shipmentId))
+                .and("status").is(expectedStatus).and("settlementId").exists(false);
+        update.inc("version", 1);
+        return mongoTemplate.updateFirst(new Query(criteria), update, Shipment.class).getMatchedCount() == 1;
+    }
+
     /** Appends an event to an update, keeping the newest {@link Shipment#MAX_EVENTS}. */
     public static Update pushEvent(Update update, ShipmentEvent event) {
         update.push("events").slice(-Shipment.MAX_EVENTS).each(event);

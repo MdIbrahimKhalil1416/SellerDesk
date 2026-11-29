@@ -37,6 +37,7 @@ public enum Role {
             CUSTOMER_VIEW,
             ORDER_VIEW, ORDER_CLOSE,
             RETURN_VIEW,
+            COD_VIEW, COD_MANAGE,
             REPORT_VIEW));
 
     private final Set<Permission> defaults;

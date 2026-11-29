@@ -50,7 +50,11 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
                 partialFilter = "{'active': true}"),
         // Cross-shop (returns sweep: RETURNED shipments without a return, docs/modules/RETURNS.md §4).
         @CompoundIndex(name = "status_updatedAt_returned", def = "{'status': 1, 'updatedAt': 1}",
-                partialFilter = "{'status': 'RETURNED'}")
+                partialFilter = "{'status': 'RETURNED'}"),
+        // COD: finished shipments not yet in a settlement (docs/modules/COD.md §3, index #6).
+        @CompoundIndex(name = "shopId_provider_settlementState_finishedAt",
+                def = "{'shopId': 1, 'provider': 1, 'settlementState': 1, 'finishedAt': -1}",
+                partialFilter = "{'settlementState': 'OPEN'}")
 })
 public class Shipment extends AuditableDocument {
 
@@ -89,7 +93,39 @@ public class Shipment extends AuditableDocument {
 
     private Boolean codMismatch;
 
+    /**
+     * Before the COD module: the one fee the courier reported. Read only as a fallback for old
+     * documents ({@link #effectiveCourierCharge}, {@link #effectiveReturnFee}); never written again.
+     */
     private Long courierFee;
+
+    // ---- COD (docs/modules/COD.md §2), all poisha ----------------------------------------
+
+    /** Delivery charge the courier keeps; set on DELIVERED. */
+    private Long courierCharge;
+
+    /** The courier's commission on the cash collected; set on DELIVERED. */
+    private Long codFee;
+
+    /** Charge for bringing the parcel back; set on RETURNED. */
+    private Long returnFee;
+
+    /**
+     * Signed: what this shipment adds to the courier's payout. DELIVERED:
+     * {@code collected − courierCharge − codFee}; RETURNED: {@code −returnFee}. {@code null} while a
+     * needed fee is unknown.
+     */
+    private Long expectedPayout;
+
+    /** When the courier reported DELIVERED / RETURNED. */
+    private Instant finishedAt;
+
+    /** {@code OPEN}: ready for a settlement; {@code IN_SETTLEMENT}: in one. Missing: not ready. */
+    private SettlementState settlementState;
+
+    /** The settlement this shipment is in; its money fields are locked then. */
+    @Field(targetType = FieldType.OBJECT_ID)
+    private String settlementId;
 
     private Recipient recipient;
 
@@ -123,4 +159,14 @@ public class Shipment extends AuditableDocument {
 
     @Version
     private Long version;
+
+    /** Delivery charge, with documents from before the COD module read from {@code courierFee}. */
+    public Long effectiveCourierCharge() {
+        return courierCharge != null ? courierCharge : status == ShipmentStatus.DELIVERED ? courierFee : null;
+    }
+
+    /** Return fee, with documents from before the COD module read from {@code courierFee}. */
+    public Long effectiveReturnFee() {
+        return returnFee != null ? returnFee : status == ShipmentStatus.RETURNED ? courierFee : null;
+    }
 }
