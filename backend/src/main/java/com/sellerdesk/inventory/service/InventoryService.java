@@ -141,6 +141,15 @@ public class InventoryService {
                 page, size, result.totalElements());
     }
 
+    /**
+     * The newest stock-in movement id per variant of the current shop (notifications tell low-stock
+     * episodes apart with it). Malformed ids are skipped.
+     */
+    public Map<String, String> lastStockInMovementIds(Collection<String> variantIds) {
+        List<String> valid = variantIds.stream().filter(id -> id != null && ObjectId.isValid(id)).distinct().toList();
+        return valid.isEmpty() ? Map.of() : movementQueryRepository.lastStockInIds(currentUser.shopId(), valid);
+    }
+
     // ==== Manual writes ==================================================================
 
     /**

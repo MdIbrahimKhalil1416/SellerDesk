@@ -51,6 +51,7 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
@@ -84,6 +85,8 @@ public class ReturnService implements ReturnHandler {
     private final CurrentUser currentUser;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
+    /** {@link ReturnReceivedEvent} after a receive commits (notifications). */
+    private final ApplicationEventPublisher events;
 
     /** @param created false when the same {@code requestId} was sent before (the first return is returned) */
     public record CreateResult(ReturnResponse response, boolean created) {
@@ -318,6 +321,7 @@ public class ReturnService implements ReturnHandler {
                 inventoryService.restockReturn(restockLines, new OrderRef(order.orderId(), order.orderNumber()),
                         saved.getId());
             }
+            publishReceived(shopId, saved.getId(), order.orderId(), order.orderNumber(), saved.getItems());
             return null;
         });
     }
@@ -383,6 +387,7 @@ public class ReturnService implements ReturnHandler {
             if (!restockLines.isEmpty()) {
                 inventoryService.restockReturn(restockLines, new OrderRef(r.getOrderId(), r.getOrderNumber()), returnId);
             }
+            publishReceived(shopId, returnId, r.getOrderId(), r.getOrderNumber(), items);
             return null;
         });
         return mapper.toResponse(load(shopId, returnId));
@@ -507,6 +512,14 @@ public class ReturnService implements ReturnHandler {
     }
 
     // ==== Helpers ========================================================================
+
+    /** Delivered to listeners only if the surrounding transaction commits. */
+    private void publishReceived(String shopId, String returnId, String orderId, String orderNumber, List<ReturnItem> items) {
+        int restockable = items.stream().mapToInt(i -> i.getRestockableQuantity() == null ? 0 : i.getRestockableQuantity()).sum();
+        int damaged = items.stream().mapToInt(i -> i.getDamagedQuantity() == null ? 0 : i.getDamagedQuantity()).sum();
+        int missing = items.stream().mapToInt(i -> i.getMissingQuantity() == null ? 0 : i.getMissingQuantity()).sum();
+        events.publishEvent(new ReturnReceivedEvent(shopId, returnId, orderId, orderNumber, restockable, damaged, missing));
+    }
 
     private record Actor(String id, String name) {
     }

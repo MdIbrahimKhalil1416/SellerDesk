@@ -24,11 +24,13 @@ public record ShopResponse(
             @Schema(example = "6000") long deliveryChargeInsideDhaka,
             @Schema(example = "12000") long deliveryChargeOutsideDhaka,
             @Schema(example = "5") int defaultLowStockThreshold,
-            @Schema(example = "SD") String orderNumberPrefix) {
+            @Schema(example = "SD") String orderNumberPrefix,
+            @Schema(example = "24") int stalePendingHours,
+            ShopSettings.EmailNotifications emailNotifications) {
 
         static Settings from(ShopSettings s) {
             return new Settings(s.deliveryChargeInsideDhaka(), s.deliveryChargeOutsideDhaka(),
-                    s.defaultLowStockThreshold(), s.orderNumberPrefix());
+                    s.defaultLowStockThreshold(), s.orderNumberPrefix(), s.stalePendingHours(), s.emailNotifications());
         }
     }
 

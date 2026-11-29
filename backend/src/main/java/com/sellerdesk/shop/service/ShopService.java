@@ -81,11 +81,24 @@ public class ShopService {
     public ShopResponse update(UpdateShopRequest request) {
         String shopId = currentUser.shopId();
         UpdateShopRequest.Settings s = request.settings();
+        // The notification settings are optional in the form: omitted values keep what is stored,
+        // so an older client that does not know them never switches off someone's emails.
+        ShopSettings current = java.util.Objects.requireNonNullElse(settingsLookup.forShop(shopId), ShopSettings.defaults());
+        ShopSettings.EmailNotifications mail = current.emailNotifications();
+        UpdateShopRequest.EmailNotifications m = s.emailNotifications();
+        if (m != null) {
+            mail = new ShopSettings.EmailNotifications(
+                    m.dailySummary() != null ? m.dailySummary() : mail.dailySummary(),
+                    m.settlementDifference() != null ? m.settlementDifference() : mail.settlementDifference(),
+                    m.lowStockDigest() != null ? m.lowStockDigest() : mail.lowStockDigest());
+        }
         ShopSettings settings = new ShopSettings(
                 s.deliveryChargeInsideDhaka(),
                 s.deliveryChargeOutsideDhaka(),
                 s.defaultLowStockThreshold(),
-                s.orderNumberPrefix().toUpperCase(Locale.ROOT));
+                s.orderNumberPrefix().toUpperCase(Locale.ROOT),
+                s.stalePendingHours() != null ? s.stalePendingHours() : current.stalePendingHours(),
+                mail);
 
         Update update = new Update()
                 .set("name", request.name().trim())
@@ -128,6 +141,20 @@ public class ShopService {
     public long nextSettlementNumber() {
         return shopQueryRepository.incrementSettlementSeq(currentUser.shopId()).orElseThrow(ShopService::shopNotFound)
                 .getSettlementSeq();
+    }
+
+    /**
+     * What notifications need about the current shop: its name, owner and settings
+     * (docs/modules/NOTIFICATIONS.md §6). The owner's email is looked up by the caller.
+     */
+    public record NotificationProfile(String shopName, String ownerUserId, ShopSettings settings) {
+    }
+
+    public NotificationProfile notificationProfile() {
+        String shopId = currentUser.shopId();
+        Shop shop = shopRepository.findById(shopId).orElseThrow(ShopService::shopNotFound);
+        return new NotificationProfile(shop.getName(), shop.getOwnerUserId(),
+                shop.getSettings() == null ? ShopSettings.defaults() : shop.getSettings());
     }
 
     static ResourceNotFoundException shopNotFound() {

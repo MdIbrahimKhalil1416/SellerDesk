@@ -522,6 +522,35 @@ public class OrderService {
         return order;
     }
 
+    // ==== Notifications (docs/modules/NOTIFICATIONS.md §3) ===================================
+
+    /** A PENDING order for a "waiting too long" notification. */
+    public record PendingOrder(String orderId, String orderNumber, String customerName, Instant createdAt) {
+    }
+
+    /** Orders of the current shop still PENDING, created in {@code [after, before)}, oldest first. */
+    public List<PendingOrder> pendingCreatedBetween(Instant after, Instant before, int limit) {
+        return queryRepository.pendingCreatedBetween(currentUser.shopId(), after, before, limit).stream()
+                .map(o -> new PendingOrder(o.getId(), o.displayNumber(), o.getCustomer() == null ? null : o.getCustomer().name(),
+                        o.getCreatedAt()))
+                .toList();
+    }
+
+    /**
+     * What happened in {@code [from, to)} (a Dhaka day): orders created, and orders that reached
+     * DELIVERED / RETURNED / CANCELLED in that time (from the status history).
+     */
+    public record DayCounts(long created, long delivered, long returned, long cancelled) {
+    }
+
+    public DayCounts dayCounts(Instant from, Instant to) {
+        String shopId = currentUser.shopId();
+        return new DayCounts(queryRepository.countCreated(shopId, from, to),
+                queryRepository.countReached(shopId, OrderStatus.DELIVERED, from, to),
+                queryRepository.countReached(shopId, OrderStatus.RETURNED, from, to),
+                queryRepository.countReached(shopId, OrderStatus.CANCELLED, from, to));
+    }
+
     // ==== Courier (docs/modules/COURIER.md §5) =============================================
 
     /**

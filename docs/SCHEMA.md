@@ -62,6 +62,8 @@ Not tenant-owned in the usual sense: the document's `_id` **is** the `shopId`.
 | `settings.deliveryChargeOutsideDhaka` | Int64 | Y | poisha, `0`–`500000`, default `12000` (৳120) |
 | `settings.defaultLowStockThreshold` | Int32 | Y | `0`–`100000`, default `5` |
 | `settings.orderNumberPrefix` | String | Y* | 2–6 uppercase letters/digits, default `SD`. *Missing in shops created before it existed: read as `SD` (see below). |
+| `settings.stalePendingHours` | Int32 | N | `1`–`168`, missing = 24: a `PENDING` order older than this gets a notification |
+| `settings.emailNotifications` | Object | N | `{dailySummary, settlementDifference, lowStockDigest}` booleans, missing = all `false` |
 | `orderSeq` | Int64 | Y | last used order number; incremented atomically |
 | `settlementSeq` | Int64 | N | last used COD settlement number (`STL-n`); incremented atomically like `orderSeq`; missing = 0 |
 | `version`, `createdAt`, `updatedAt` | | Y | |
@@ -569,6 +571,41 @@ courier payout. Inserted once, then only conditional updates on the version. Nev
 **Writes**: create = one transaction: insert, then claim the shipments with one conditional
 `updateMany` (`settlementState: OPEN → IN_SETTLEMENT`); fewer claimed than asked → rollback. Void = one
 transaction: status `VOID`, items → `voidedItems`, shipments back to `OPEN`.
+
+---
+
+## 9d. `notifications` (Phase 2)
+
+Full design: `modules/NOTIFICATIONS.md` §2 (built: `notification.model.Notification`). Owner:
+`notification`. One document per alert per shop (not per user). Inserted once; later only `readBy`
+(`$addToSet`) and `email` change. Deleted by MongoDB itself after `expiresAt` (TTL).
+
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| `_id` | ObjectId | Y | |
+| `shopId` | ObjectId | Y | from `TenantContext` (request, or the job / listener's `SystemActorScope`) |
+| `type` | String | Y | `LOW_STOCK`, `STALE_PENDING_ORDER`, `RETURN_RECEIVED`, `SETTLEMENT_DIFFERENCE`, `DAILY_SUMMARY` |
+| `severity` | String | Y | `INFO`, `WARNING` (from the type) |
+| `title`, `message` | String | Y | ≤ 120 / ≤ 500, plain text; money formatted from poisha on the server |
+| `link` | Object | N | `{kind, id}`; `kind` ∈ `ORDER`, `RETURN`, `SETTLEMENT`, `VARIANT`, `INVENTORY`, `DASHBOARD` |
+| `requiredPermission` | String | Y | who may see it (from the type) |
+| `dedupeKey` | String | Y | e.g. `LOW_STOCK:{variantId}:{lastStockInMovementId}`, `STALE_PENDING:{orderId}`, `RETURN_RECEIVED:{returnId}`, `SETTLEMENT_DIFF:{settlementId}:{paymentCount}`, `DAILY:{yyyy-MM-dd}` |
+| `readBy` | Array\<ObjectId\> | Y | users who marked it read |
+| `email` | Object | N | `{status: SENT \| FAILED \| SKIPPED, at, error?}`; only when the shop opted in |
+| `createdAt` | Date | Y | |
+| `expiresAt` | Date | Y | `createdAt + 90 days` |
+
+**Indexes:**
+- `{ shopId: 1, dedupeKey: 1 }` **unique**: the same alert is never created twice (jobs and events
+  are safe to repeat; a duplicate also sends no email).
+- `{ shopId: 1, requiredPermission: 1, createdAt: -1, _id: -1 }`: the list and the unread count for
+  the permissions the user has.
+- `{ expiresAt: 1 }` **TTL** (`expireAfterSeconds: 0`): documented exception to "starts with
+  `shopId`"; a TTL index has one field and is used only by MongoDB's own clean-up, never by a query.
+
+`shops` is read across shops by `ShopRoutingRepository` (ids of active shops only) for the
+scheduled jobs; each shop is then handled alone inside `SystemActorScope` (documented exception,
+like `ShipmentRoutingRepository`).
 
 ---
 

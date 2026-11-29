@@ -71,6 +71,31 @@ public class StockMovementQueryRepository {
         return new Result(mongoTemplate.find(query, StockMovement.class), total);
     }
 
+    /**
+     * Per variant, the id of its newest stock-in movement ({@code INITIAL}, {@code RESTOCK},
+     * {@code RETURN}, or an {@code ADJUSTMENT} that added units). Used to tell low-stock "episodes"
+     * apart (docs/modules/NOTIFICATIONS.md §2). Variants without one are missing.
+     */
+    public java.util.Map<String, String> lastStockInIds(String shopId, java.util.Collection<String> variantIds) {
+        List<ObjectId> ids = variantIds.stream().map(ObjectId::new).toList();
+        Criteria stockIn = new Criteria().orOperator(
+                Criteria.where("type").in(MovementType.INITIAL.name(), MovementType.RESTOCK.name(), MovementType.RETURN.name()),
+                Criteria.where("type").is(MovementType.ADJUSTMENT.name()).and("onHandDelta").gt(0));
+        org.springframework.data.mongodb.core.aggregation.Aggregation aggregation =
+                org.springframework.data.mongodb.core.aggregation.Aggregation.newAggregation(
+                        org.springframework.data.mongodb.core.aggregation.Aggregation.match(
+                                new Criteria().andOperator(TenantCriteria.of(shopId).and("variantId").in(ids), stockIn)),
+                        org.springframework.data.mongodb.core.aggregation.Aggregation.sort(
+                                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))),
+                        org.springframework.data.mongodb.core.aggregation.Aggregation.group("variantId").first("_id").as("last"));
+        java.util.Map<String, String> result = new java.util.HashMap<>();
+        for (org.bson.Document d : mongoTemplate.aggregate(aggregation, "stock_movements", org.bson.Document.class)
+                .getMappedResults()) {
+            result.put(d.getObjectId("_id").toHexString(), d.getObjectId("last").toHexString());
+        }
+        return result;
+    }
+
     /** The newest {@code limit} movements of one variant (variant detail page). */
     public List<StockMovement> latestForVariant(String shopId, String variantId, int limit) {
         Query query = new Query(TenantCriteria.of(shopId).and("variantId").is(new ObjectId(variantId)))

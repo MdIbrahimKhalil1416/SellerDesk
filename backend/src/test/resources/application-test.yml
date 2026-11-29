@@ -29,3 +29,8 @@ sellerdesk:
   # Returns: tests run the sweep themselves (ReturnJobs).
   returns:
     jobs-enabled: false
+  # No @Scheduled method runs in tests; tests call the job methods directly.
+  scheduling:
+    enabled: false
+  notifications:
+    jobs-enabled: false

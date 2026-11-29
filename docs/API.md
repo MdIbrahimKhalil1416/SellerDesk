@@ -1,4 +1,4 @@
-# SellerDesk — REST API (Phase 1, courier, returns and COD: Phase 2)
+# SellerDesk — REST API (Phase 1, courier, returns, COD and notifications: Phase 2)
 
 - Base path: `/api/v1`
 - JSON only. Money in **poisha** (`long`). Times in ISO-8601 UTC.
@@ -39,8 +39,8 @@ customer stats). Separate endpoints make each one easy to secure, document and t
 
 | Method | Path | Auth | Request → Response |
 |--------|------|------|--------------------|
-| GET | `/shop` | auth | → `ShopResponse {id, name, phone, email, address, facebookPageUrl, logoUrl, status, settings{deliveryChargeInsideDhaka, deliveryChargeOutsideDhaka, defaultLowStockThreshold, orderNumberPrefix}}`. Any shop user may read it (the order form needs the delivery charges). |
-| PUT | `/shop` | `SHOP_SETTINGS` | `{name, phone, email?, address?, facebookPageUrl?, settings{deliveryChargeInsideDhaka, deliveryChargeOutsideDhaka, defaultLowStockThreshold, orderNumberPrefix}}` → `ShopResponse`. Full replace: an optional field left out is cleared. `400 VALIDATION_FAILED` with `fieldErrors`. |
+| GET | `/shop` | auth | → `ShopResponse {id, name, phone, email, address, facebookPageUrl, logoUrl, status, settings{deliveryChargeInsideDhaka, deliveryChargeOutsideDhaka, defaultLowStockThreshold, orderNumberPrefix, stalePendingHours, emailNotifications{dailySummary, settlementDifference, lowStockDigest}}}`. Any shop user may read it (the order form needs the delivery charges). |
+| PUT | `/shop` | `SHOP_SETTINGS` | `{name, phone, email?, address?, facebookPageUrl?, settings{deliveryChargeInsideDhaka, deliveryChargeOutsideDhaka, defaultLowStockThreshold, orderNumberPrefix, stalePendingHours?, emailNotifications?{dailySummary?, settlementDifference?, lowStockDigest?}}}` → `ShopResponse`. Full replace: an optional field left out is cleared — except the notification settings (`stalePendingHours`, each `emailNotifications` switch): left out = unchanged. `400 VALIDATION_FAILED` with `fieldErrors`. |
 | PUT | `/shop/logo` | `SHOP_SETTINGS` | multipart `file` (JPEG/PNG/WebP, ≤ 5 MB, same checks as product images) → `200 ShopResponse`. Replaces the old logo; the old file is deleted. `400 IMAGE_TYPE_NOT_ALLOWED`, `413 IMAGE_TOO_LARGE`, `502 IMAGE_UPLOAD_FAILED`. |
 | DELETE | `/shop/logo` | `SHOP_SETTINGS` | → `200 ShopResponse` (`logoUrl: null`). The file is deleted. No logo: no change, still `200`. |
 
@@ -58,6 +58,8 @@ Only the owner has `SHOP_SETTINGS` by default; it can be granted to staff. Missi
 | `settings` | required |
 | `settings.deliveryChargeInsideDhaka`, `settings.deliveryChargeOutsideDhaka` | required, poisha, `0`–`500000` (৳0–৳5,000) |
 | `settings.defaultLowStockThreshold` | required, `0`–`100000` (used for variants without their own threshold) |
+| `settings.stalePendingHours` | optional, `1`–`168` (default 24): a `PENDING` order older than this gets a notification (§9a) |
+| `settings.emailNotifications` | optional booleans `dailySummary`, `settlementDifference`, `lowStockDigest` (all off by default): also email these to the owner (§9a) |
 | `settings.orderNumberPrefix` | required, 2–6 letters or digits (`^[A-Za-z0-9]{2,6}$`), stored uppercase. Orders copy the prefix when created, so a change only affects future orders. |
 
 Settings are cached per shop (`ShopSettingsLookup`, 10 min); `PUT /shop` evicts the shop's entry.
@@ -399,6 +401,34 @@ SHIPMENT_NOT_SETTLEABLE` (in a settlement, fees missing, other courier; `fieldEr
 SHIPMENT_ALREADY_SETTLED` (a parallel settlement was faster), `409 SETTLEMENT_NOT_POSITIVE`, `409
 SETTLEMENT_CLOSED`, `409 SHIPMENT_LOCKED`, `409 INVALID_SETTLEMENT_STATUS`, `409 CONCURRENT_MODIFICATION`,
 `409 REQUEST_ID_REUSED`.
+
+---
+
+## 9a. Notifications
+
+Full design: `modules/NOTIFICATIONS.md`. In-app alerts; any logged-in shop user, but the list only
+contains types whose permission the user has. Read state is per user. Notifications expire after 90 days.
+
+| Type | Needs | `link.kind` | When |
+|------|-------|-------------|------|
+| `LOW_STOCK` | `STOCK_VIEW` | `VARIANT` | job every 30 min: a variant dropped to low / out (once per episode; a restock starts a new one) |
+| `STALE_PENDING_ORDER` | `ORDER_VIEW` | `ORDER` | job every hour: `PENDING` longer than `settings.stalePendingHours` (once per order, up to 7 days old) |
+| `RETURN_RECEIVED` | `RETURN_VIEW` | `RETURN` | a return was received |
+| `SETTLEMENT_DIFFERENCE` | `COD_VIEW` | `SETTLEMENT` | a courier payment left a difference ≠ 0 |
+| `DAILY_SUMMARY` | `REPORT_VIEW` | `DASHBOARD` | 08:00 Asia/Dhaka, about yesterday |
+
+| Method | Path | Auth | Request → Response |
+|--------|------|------|--------------------|
+| GET | `/notifications` | auth | `?unread=false&page=0&size=20 (≤50)` → page of `NotificationResponse {id, type, severity (INFO\|WARNING), title, message, link{kind, id}, read, createdAt}`, newest first |
+| GET | `/notifications/unread-count` | auth | → `{count}` (capped at 99) |
+| POST | `/notifications/{id}/read` | auth | → `NotificationResponse` (`read: true`). Idempotent. Unknown, another shop's, or a type the user may not see → `404 NOT_FOUND` |
+| POST | `/notifications/read-all` | auth | → `{updated}`: every visible notification read for this user |
+
+`PLATFORM_ADMIN` → `403` (no shop). The frontend polls `unread-count` (about every 60 s while visible).
+
+Email (opt-in per shop, `settings.emailNotifications`, to the owner's login email): daily summary,
+settlement difference, and one low-stock digest per sweep. Sent in the background; a mail failure
+never fails anything (recorded on the notification, no retry).
 
 ---
 

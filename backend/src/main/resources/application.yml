@@ -5,6 +5,12 @@
 spring:
   application:
     name: sellerdesk-backend
+  # Two threads for @Scheduled jobs: Spring's default is one thread for all of them, so a slow
+  # daily summary would delay the courier reconciler (docs/modules/NOTIFICATIONS.md §3).
+  task:
+    scheduling:
+      pool:
+        size: 2
 
   # Load backend/.env for local development if it exists (properties format).
   # Two paths so it works whether the working directory is backend/ or the repo root.
@@ -85,6 +91,15 @@ sellerdesk:
     required: false
   # Courier integration (docs/modules/COURIER.md). COURIER_WEBHOOK_SECRET signs courier webhooks
   # (a secret, >= 32 characters). Empty is allowed in dev: every webhook is then rejected with 401.
+  # All @Scheduled jobs. false = none runs on this instance (tests; a second instance one day).
+  scheduling:
+    enabled: ${SCHEDULING_ENABLED:true}
+  # Notifications (docs/modules/NOTIFICATIONS.md §3). Durations ISO-8601, cron in Asia/Dhaka.
+  notifications:
+    jobs-enabled: ${NOTIFICATIONS_JOBS_ENABLED:true}
+    low-stock-interval: ${NOTIFICATIONS_LOW_STOCK_INTERVAL:PT30M}
+    stale-pending-interval: ${NOTIFICATIONS_STALE_PENDING_INTERVAL:PT1H}
+    daily-summary-cron: "${NOTIFICATIONS_DAILY_SUMMARY_CRON:0 0 8 * * *}"
   courier:
     webhook-secret: ${COURIER_WEBHOOK_SECRET:}
     webhook-secret-required: false

@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.bson.types.ObjectId;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
@@ -75,6 +76,8 @@ public class SettlementService {
     private final CurrentUser currentUser;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
+    /** {@link SettlementPaymentRecordedEvent} after each recorded payment (notifications). */
+    private final ApplicationEventPublisher events;
 
     /** @param created false when the same {@code requestId} was sent before */
     public record CreateResult(CodResponses.Settlement settlement, boolean created) {
@@ -276,6 +279,8 @@ public class SettlementService {
                     .set("receivedAt", latest)
                     .set("updatedAt", now);
             if (queryRepository.updateIf(shopId, settlementId, s.getVersion(), SettlementRules.ACCEPTS_PAYMENTS, update)) {
+                events.publishEvent(new SettlementPaymentRecordedEvent(shopId, settlementId, s.displayNumber(),
+                        SettlementMath.difference(received, s.getExpectedAmount()), all.size(), status));
                 return mapper.toResponse(load(shopId, settlementId));
             }
             if (attempt >= UPDATE_ATTEMPTS) {

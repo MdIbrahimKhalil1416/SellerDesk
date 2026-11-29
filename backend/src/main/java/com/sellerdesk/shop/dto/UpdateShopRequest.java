@@ -55,6 +55,23 @@ public record UpdateShopRequest(
             @Schema(example = "SD", description = "2-6 letters or digits, stored uppercase. Only affects orders created after the change")
             // @NotNull, not @NotBlank: the pattern already rejects blank, so "" gets one error, not two.
             @NotNull @Pattern(regexp = ShopRules.ORDER_NUMBER_PREFIX_REGEX, message = ShopRules.ORDER_NUMBER_PREFIX_MESSAGE)
-            String orderNumberPrefix) {
+            String orderNumberPrefix,
+
+            @Schema(example = "24", description = "Hours before a PENDING order gets a notification, 1 to 168. Omitted: unchanged")
+            @Min(1) @Max(ShopRules.MAX_STALE_PENDING_HOURS) Integer stalePendingHours,
+
+            @Schema(description = "Which notifications are also emailed to the owner. Omitted: unchanged")
+            @Valid EmailNotifications emailNotifications) {
+
+        /** Without the notification fields: they stay as they are. */
+        public Settings(Long deliveryChargeInsideDhaka, Long deliveryChargeOutsideDhaka, Integer defaultLowStockThreshold,
+                        String orderNumberPrefix) {
+            this(deliveryChargeInsideDhaka, deliveryChargeOutsideDhaka, defaultLowStockThreshold, orderNumberPrefix, null, null);
+        }
+    }
+
+    /** Each switch omitted = unchanged. */
+    @Schema(name = "UpdateEmailNotifications")
+    public record EmailNotifications(Boolean dailySummary, Boolean settlementDifference, Boolean lowStockDigest) {
     }
 }

@@ -70,6 +70,28 @@ public class OrderQueryRepository {
         return mongoTemplate.updateFirst(query, update, Order.class).getMatchedCount() == 1;
     }
 
+    // ==== Notifications =================================================================
+
+    /** PENDING orders created in {@code [after, before)}, oldest first (index shopId_status_createdAt_id). */
+    public List<Order> pendingCreatedBetween(String shopId, Instant after, Instant before, int limit) {
+        Query query = new Query(TenantCriteria.of(shopId).and("status").is(OrderStatus.PENDING.name())
+                .and("createdAt").gte(Date.from(after)).lt(Date.from(before)))
+                .with(Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("_id"))).limit(limit);
+        query.fields().include("orderNumber", "orderNumberPrefix", "customer.name", "createdAt");
+        return mongoTemplate.find(query, Order.class);
+    }
+
+    public long countCreated(String shopId, Instant from, Instant to) {
+        return mongoTemplate.count(new Query(TenantCriteria.of(shopId).and("createdAt").gte(Date.from(from)).lt(Date.from(to))),
+                Order.class);
+    }
+
+    /** Orders whose history has a change to {@code status} in {@code [from, to)}. */
+    public long countReached(String shopId, OrderStatus status, Instant from, Instant to) {
+        return mongoTemplate.count(new Query(TenantCriteria.of(shopId).and("statusHistory").elemMatch(
+                Criteria.where("to").is(status.name()).and("at").gte(Date.from(from)).lt(Date.from(to)))), Order.class);
+    }
+
     // ==== List ===========================================================================
 
     /**

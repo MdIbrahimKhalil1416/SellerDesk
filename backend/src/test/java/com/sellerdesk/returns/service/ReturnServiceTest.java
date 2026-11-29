@@ -75,7 +75,7 @@ class ReturnServiceTest {
     private final TransactionRunner transactionRunner = mock(TransactionRunner.class);
     private final ReturnService service = new ReturnService(repository, queryRepository, new ReturnMapper(currentUser),
             orderService, inventoryService, shipmentReads, userService, currentUser, transactionRunner,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), mock(org.springframework.context.ApplicationEventPublisher.class));
 
     @BeforeEach
     @SuppressWarnings("unchecked")

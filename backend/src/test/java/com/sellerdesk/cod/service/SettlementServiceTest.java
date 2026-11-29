@@ -64,7 +64,8 @@ class SettlementServiceTest {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final TransactionRunner transactionRunner = mock(TransactionRunner.class);
     private final SettlementService service = new SettlementService(repository, queryRepository, new SettlementMapper(currentUser),
-            codShipments, shopService, userService, currentUser, transactionRunner, Clock.fixed(NOW, ZoneOffset.UTC));
+            codShipments, shopService, userService, currentUser, transactionRunner, Clock.fixed(NOW, ZoneOffset.UTC),
+            mock(org.springframework.context.ApplicationEventPublisher.class));
 
     @BeforeEach
     @SuppressWarnings("unchecked")

@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * register → email code → verify flow with unique emails. The database is wiped before each test
  * by {@link MongoIntegrationTestBase}.
  *
- * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod)</h2>
+ * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod, notification)</h2>
  * Every new module <b>must</b> add a {@code @Nested} class at the bottom of this file, following
  * the template in {@link CrossTenantById}:
  * <ol>
@@ -1409,6 +1409,71 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
 
         private org.bson.Document document(String collection, String id) {
             return mongoTemplate.findById(new org.bson.types.ObjectId(id), org.bson.Document.class, collection);
+        }
+    }
+
+    @Nested
+    class Notifications {
+
+        private com.sellerdesk.notification.service.NotificationService service;
+        private String notificationOfB;
+
+        @BeforeEach
+        void shopBHasANotification() {
+            service = applicationContext.getBean(com.sellerdesk.notification.service.NotificationService.class);
+            notificationOfB = create(shopB.shopId(), "LOW_STOCK:b:none");
+        }
+
+        private String create(String shopId, String key) {
+            return com.sellerdesk.common.security.SystemActorScope.runAs(shopId, com.sellerdesk.common.security.SystemActor.system(),
+                    () -> service.create(new com.sellerdesk.notification.service.NewNotification(
+                            com.sellerdesk.notification.model.NotificationType.LOW_STOCK, "Low stock: " + key, "message",
+                            new com.sellerdesk.notification.model.NotificationLink(
+                                    com.sellerdesk.notification.model.NotificationLink.Kind.INVENTORY, null), key))).orElseThrow().getId();
+        }
+
+        @Test
+        void otherShopsNotificationCannotBeMarkedReadAndStaysUnread() throws Exception {
+            mockMvc.perform(post("/api/v1/notifications/{id}/read", notificationOfB).header("Authorization", shopA.bearer()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+            org.bson.Document b = mongoTemplate.findById(new org.bson.types.ObjectId(notificationOfB), org.bson.Document.class,
+                    "notifications");
+            assertThat(b.getList("readBy", Object.class)).isEmpty();
+        }
+
+        @Test
+        void listsCountsAndReadAllAreOwnShopOnly() throws Exception {
+            String notificationOfA = create(shopA.shopId(), "LOW_STOCK:a:none");
+
+            String list = body(get("/api/v1/notifications").header("Authorization", shopA.bearer()));
+            assertThat(list).contains(notificationOfA).doesNotContain(notificationOfB).contains("\"totalElements\":1");
+            assertThat(body(get("/api/v1/notifications/unread-count").header("Authorization", shopA.bearer())))
+                    .isEqualTo("{\"count\":1}");
+
+            mockMvc.perform(post("/api/v1/notifications/read-all").header("Authorization", shopA.bearer()))
+                    .andExpect(jsonPath("$.updated").value(1));
+            assertThat(body(get("/api/v1/notifications/unread-count").header("Authorization", shopB.bearer())))
+                    .isEqualTo("{\"count\":1}");
+        }
+
+        @Test
+        void jobsWriteEachShopsNotificationsWithItsOwnShopAndLeaveNoContext() throws Exception {
+            com.sellerdesk.notification.service.NotificationJobs jobs =
+                    applicationContext.getBean(com.sellerdesk.notification.service.NotificationJobs.class);
+            java.time.LocalDate day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")).minusDays(1);
+
+            com.sellerdesk.notification.service.NotificationJobs.RunResult result = jobs.dailySummary(day);
+
+            assertThat(result.shops()).isEqualTo(2);
+            assertThat(result.created()).isEqualTo(2);
+            for (TestOwner owner : List.of(shopA, shopB)) {
+                assertThat(mongoTemplate.count(new Query(Criteria.where("type").is("DAILY_SUMMARY")
+                        .and("shopId").is(new org.bson.types.ObjectId(owner.shopId()))), "notifications")).isOne();
+                assertThat(body(get("/api/v1/notifications?unread=true").header("Authorization", owner.bearer())))
+                        .contains("\"totalElements\":" + (owner == shopB ? 2 : 1));
+            }
+            assertThat(TenantContext.getShopId()).isNull();
         }
     }
 
