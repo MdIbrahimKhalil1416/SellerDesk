@@ -105,6 +105,13 @@ export const ShieldIcon = () => (
     <path d="m9 12 2 2 4-4" />
   </Icon>
 )
+/** Bell: notifications. */
+export const BellIcon = () => (
+  <Icon>
+    <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
+  </Icon>
+)
 /** Banknote: COD / courier payouts. */
 export const CashIcon = () => (
   <Icon>

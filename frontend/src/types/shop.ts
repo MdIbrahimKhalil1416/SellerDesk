@@ -21,6 +21,16 @@ export interface ShopSettings {
   defaultLowStockThreshold: number
   /** 2–6 uppercase letters/digits, e.g. "SD". */
   orderNumberPrefix: string
+  /** A PENDING order older than this many hours gets a notification (1–168, default 24). */
+  stalePendingHours: number
+  /** Which notifications are also emailed to the owner; all off by default. */
+  emailNotifications: EmailNotificationSettings
+}
+
+export interface EmailNotificationSettings {
+  dailySummary: boolean
+  settlementDifference: boolean
+  lowStockDigest: boolean
 }
 
 /** GET /shop, and the answer of every shop write (docs/API.md §2). */

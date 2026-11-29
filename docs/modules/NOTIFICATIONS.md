@@ -5,7 +5,8 @@ returns checked, courier payouts that do not add up) inside the app, and optiona
 alerts come from **events** right after something happened; others come from **scheduled jobs**
 that look for a condition (nothing happened for too long, a daily summary).
 
-Status: **backend built** (2026-11-29), frontend not yet. Backend package `com.sellerdesk.notification`,
+Status: **backend and frontend built** (2026-11-29). Frontend `features/notifications` (bell in the top
+bar, `/notifications`, email switches on the Settings page). Backend package `com.sellerdesk.notification`,
 plus `shop.repository.ShopRoutingRepository`, the events `returns.service.ReturnReceivedEvent` and
 `cod.service.SettlementPaymentRecordedEvent`. Configuration `sellerdesk.scheduling.enabled` (all
 `@Scheduled` jobs) and `sellerdesk.notifications.*` (`jobs-enabled`, `low-stock-interval`,

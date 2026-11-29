@@ -21,6 +21,11 @@ export const SHOP_FORM_FIELDS = [
   'settings.deliveryChargeOutsideDhaka',
   'settings.defaultLowStockThreshold',
   'settings.orderNumberPrefix',
+  'settings.stalePendingHours',
+  // Switches are stored as "true" / "false" so the whole form stays one string record.
+  'settings.emailNotifications.dailySummary',
+  'settings.emailNotifications.settlementDifference',
+  'settings.emailNotifications.lowStockDigest',
 ] as const
 
 export type ShopFormField = (typeof SHOP_FORM_FIELDS)[number]
@@ -31,6 +36,13 @@ export type ShopFormErrors = Partial<Record<ShopFormField, string>>
 export const MAX_DELIVERY_CHARGE_POISHA = 500_000 // ৳5,000
 export const MAX_LOW_STOCK_THRESHOLD = 100_000
 export const ORDER_PREFIX_PATTERN = /^[A-Za-z0-9]{2,6}$/
+export const MAX_STALE_PENDING_HOURS = 168
+
+export const EMAIL_SWITCHES = [
+  'settings.emailNotifications.dailySummary',
+  'settings.emailNotifications.settlementDifference',
+  'settings.emailNotifications.lowStockDigest',
+] as const satisfies readonly ShopFormField[]
 
 export function isShopFormField(field: string): field is ShopFormField {
   return (SHOP_FORM_FIELDS as readonly string[]).includes(field)
@@ -51,6 +63,10 @@ export function formFromShop(shop: Shop): ShopForm {
     'settings.deliveryChargeOutsideDhaka': poishaToTakaInput(shop.settings.deliveryChargeOutsideDhaka),
     'settings.defaultLowStockThreshold': String(shop.settings.defaultLowStockThreshold),
     'settings.orderNumberPrefix': shop.settings.orderNumberPrefix,
+    'settings.stalePendingHours': String(shop.settings.stalePendingHours ?? 24),
+    'settings.emailNotifications.dailySummary': String(shop.settings.emailNotifications?.dailySummary ?? false),
+    'settings.emailNotifications.settlementDifference': String(shop.settings.emailNotifications?.settlementDifference ?? false),
+    'settings.emailNotifications.lowStockDigest': String(shop.settings.emailNotifications?.lowStockDigest ?? false),
   }
 }
 
@@ -92,6 +108,11 @@ export function validateShopForm(form: ShopForm): ShopFormErrors {
   if (!ORDER_PREFIX_PATTERN.test(form['settings.orderNumberPrefix'].trim())) {
     e['settings.orderNumberPrefix'] = 'Use 2 to 6 letters (A-Z) or digits, e.g. SD or RF24'
   }
+
+  const hours = form['settings.stalePendingHours'].trim()
+  if (!/^\d+$/.test(hours) || Number(hours) < 1 || Number(hours) > MAX_STALE_PENDING_HOURS) {
+    e['settings.stalePendingHours'] = `Enter a whole number of hours from 1 to ${MAX_STALE_PENDING_HOURS}`
+  }
   return e
 }
 
@@ -117,6 +138,12 @@ export function toUpdateRequest(form: ShopForm): UpdateShopRequest {
       deliveryChargeOutsideDhaka: parseTakaToPoisha(form['settings.deliveryChargeOutsideDhaka']) ?? 0,
       defaultLowStockThreshold: Number(form['settings.defaultLowStockThreshold'].trim()),
       orderNumberPrefix: form['settings.orderNumberPrefix'].trim().toUpperCase(),
+      stalePendingHours: Number(form['settings.stalePendingHours'].trim()),
+      emailNotifications: {
+        dailySummary: form['settings.emailNotifications.dailySummary'] === 'true',
+        settlementDifference: form['settings.emailNotifications.settlementDifference'] === 'true',
+        lowStockDigest: form['settings.emailNotifications.lowStockDigest'] === 'true',
+      },
     },
   }
 }
@@ -136,6 +163,9 @@ function comparable(form: ShopForm): Record<ShopFormField, string> {
     ? String(Number(result['settings.defaultLowStockThreshold']))
     : result['settings.defaultLowStockThreshold']
   result['settings.orderNumberPrefix'] = result['settings.orderNumberPrefix'].toUpperCase()
+  result['settings.stalePendingHours'] = /^\d+$/.test(result['settings.stalePendingHours'])
+    ? String(Number(result['settings.stalePendingHours']))
+    : result['settings.stalePendingHours']
   // Without an address, the zone is not sent, so changing it alone is not a change.
   if (!hasAddress(form)) result['address.zone'] = ''
   return result

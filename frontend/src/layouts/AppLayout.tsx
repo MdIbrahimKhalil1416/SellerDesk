@@ -8,6 +8,7 @@ import { thumbnailUrl } from '../lib/imageUrl'
 import { usePermissions } from '../features/auth/usePermissions'
 import type { Permission } from '../types/auth'
 import { cn } from '../lib/cn'
+import { NotificationBell } from '../features/notifications/components/NotificationBell'
 
 interface NavItem {
   label: string
@@ -173,6 +174,8 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <p className="truncate text-sm font-semibold text-slate-900">{shopName ?? 'SellerDesk'}</p>
         </div>
         <div className="flex items-center gap-3">
+          {/* Notifications belong to a shop; the platform admin has none. */}
+          {user && user.role !== 'PLATFORM_ADMIN' && <NotificationBell />}
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium text-slate-900">{user?.name}</p>
             <p className="text-xs text-slate-500">{user?.role.replace('_', ' ').toLowerCase()}</p>

@@ -12,6 +12,7 @@ import { CustomerCreatePage } from '../features/customers/CustomerCreatePage'
 import { CustomerDetailPage } from '../features/customers/CustomerDetailPage'
 import { CustomerListPage } from '../features/customers/CustomerListPage'
 import { InventoryPage } from '../features/inventory/InventoryPage'
+import { NotificationsPage } from '../features/notifications/NotificationsPage'
 import { OrderCreatePage } from '../features/orders/OrderCreatePage'
 import { OrderDetailPage } from '../features/orders/OrderDetailPage'
 import { OrderListPage } from '../features/orders/OrderListPage'
@@ -57,6 +58,8 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          {/* Every shop user; the list holds only the types their permissions allow. */}
+          <Route path="/notifications" element={<NotificationsPage />} />
           {/* Status buttons follow each order's allowedActions (status + the user's permissions). */}
           <Route element={<RequirePermission permission="ORDER_VIEW" />}>
             <Route path="/orders" element={<OrderListPage />} />

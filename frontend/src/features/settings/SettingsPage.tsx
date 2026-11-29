@@ -15,6 +15,7 @@ import { LogoUploader } from './components/LogoUploader'
 import { useShop, useUpdateShop } from './queries'
 import { shopErrorMessage } from './shopErrors'
 import {
+  EMAIL_SWITCHES,
   exampleOrderNumber,
   formFromShop,
   isFormChanged,
@@ -25,6 +26,12 @@ import {
   type ShopFormErrors,
   type ShopFormField,
 } from './shopForm'
+
+const EMAIL_SWITCH_LABELS: Array<{ field: (typeof EMAIL_SWITCHES)[number]; label: string; hint: string }> = [
+  { field: 'settings.emailNotifications.dailySummary', label: 'Daily summary', hint: 'Every morning at 8:00: yesterday’s orders, deliveries, returns and COD outstanding.' },
+  { field: 'settings.emailNotifications.settlementDifference', label: 'Courier payout differences', hint: 'When a recorded courier payment does not match the expected amount.' },
+  { field: 'settings.emailNotifications.lowStockDigest', label: 'Low stock', hint: 'One email per check with the products that just ran low.' },
+]
 
 const ZONE_OPTIONS = [
   { value: 'INSIDE_DHAKA', label: 'Inside Dhaka' },
@@ -73,6 +80,12 @@ function SettingsForm({ saved }: { saved: Shop }) {
   const set = (field: ShopFormField) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [field]: e.target.value }))
     setErrors((errs) => ({ ...errs, [field]: undefined }))
+    if (message?.tone === 'success') setMessage(null)
+  }
+
+  /** A checkbox stored as "true" / "false" in the form. */
+  const toggle = (field: ShopFormField) => (e: ChangeEvent<HTMLInputElement>) => {
+    setForm((f) => ({ ...f, [field]: String(e.target.checked) }))
     if (message?.tone === 'success') setMessage(null)
   }
 
@@ -213,6 +226,38 @@ function SettingsForm({ saved }: { saved: Shop }) {
           </div>
         </div>
         <Alert tone="info">A new prefix is used only for orders created after you save. Existing orders keep their current numbers.</Alert>
+      </Section>
+
+      <Section
+        title="Notifications"
+        description="Alerts appear under the bell in the top bar for everyone allowed to see them. You can also get some of them by email."
+      >
+        <TextField
+          label="Remind about PENDING orders after (hours)"
+          inputMode="numeric"
+          className="sm:max-w-xs"
+          {...bind('settings.stalePendingHours')}
+          hint="1 to 168. Orders nobody confirmed or cancelled in this time get a notification."
+        />
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-slate-700">Email to the shop owner</legend>
+          {EMAIL_SWITCH_LABELS.map(({ field, label, hint }) => (
+            <label key={field} className="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+              <input
+                type="checkbox"
+                name={field}
+                checked={form[field] === 'true'}
+                onChange={toggle(field)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span className="text-sm">
+                <span className="block font-medium text-slate-900">{label}</span>
+                <span className="text-slate-500">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-xs text-slate-500">Sent to the owner's login email. All off by default.</p>
+        </fieldset>
       </Section>
 
       {/* Sticky on phones so Save is always in reach; a normal row on larger screens. */}
