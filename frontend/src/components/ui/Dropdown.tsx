@@ -139,8 +139,8 @@ export function Dropdown({
                 item.onSelect()
               }}
               className={cn(
-                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm outline-none transition-colors duration-150 ease-out',
-                'hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors duration-150 ease-out',
+                'hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50',
                 item.danger ? 'text-danger' : 'text-fg',
               )}
             >

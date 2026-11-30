@@ -24,7 +24,7 @@
 
   --sd-fg: #111827;
   --sd-fg-muted: #4b5563;
-  --sd-fg-subtle: #6b7280;
+  --sd-fg-subtle: #636a77;
   --sd-fg-on-solid: #ffffff;
 
   --sd-primary: #2a5fe6;
@@ -51,6 +51,7 @@
   --sd-sidebar-active: #1d3260;
   --sd-sidebar-fg: #c9d2e3;
   --sd-sidebar-fg-muted: #8d9ab3;
+  --sd-sidebar-fg-strong: #ffffff;
   --sd-sidebar-border: #1c2a45;
 
   /* Chart series in fixed order, validated (dataviz validator: CVD, normal vision, >= 3:1 on surface). */
@@ -59,6 +60,7 @@
   --sd-chart-3: #008f72;
 
   --sd-backdrop: rgb(15 27 51 / 0.45);
+  --sd-scrim: rgb(9 14 26 / 0.6);
   --sd-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
   --sd-shadow-overlay: 0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.06);
 }
@@ -102,6 +104,7 @@
   --sd-sidebar-active: #1a2d57;
   --sd-sidebar-fg: #c9d2e3;
   --sd-sidebar-fg-muted: #8d9ab3;
+  --sd-sidebar-fg-strong: #ffffff;
   --sd-sidebar-border: #16233d;
 
   --sd-chart-1: #5b8cff;
@@ -109,8 +112,19 @@
   --sd-chart-3: #00a888;
 
   --sd-backdrop: rgb(2 6 16 / 0.6);
+  --sd-scrim: rgb(2 6 16 / 0.7);
   --sd-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
   --sd-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+/*
+ * Only the token palette exists: Tailwind's default colors (slate, indigo, white, ...) are switched
+ * off, so a raw color class generates nothing and is caught in review (docs/UI.md §3).
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 }
 
 @theme inline {
@@ -150,9 +164,11 @@
   --color-sidebar-active: var(--sd-sidebar-active);
   --color-sidebar-fg: var(--sd-sidebar-fg);
   --color-sidebar-fg-muted: var(--sd-sidebar-fg-muted);
+  --color-sidebar-fg-strong: var(--sd-sidebar-fg-strong);
   --color-sidebar-border: var(--sd-sidebar-border);
 
   --color-backdrop: var(--sd-backdrop);
+  --color-scrim: var(--sd-scrim);
 
   --shadow-xs: var(--sd-shadow-xs);
   --shadow-overlay: var(--sd-shadow-overlay);

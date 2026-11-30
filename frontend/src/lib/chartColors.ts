@@ -19,9 +19,8 @@ export interface ChartColors {
   cursor: string
 }
 
-function read(name: string, fallback: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return value || fallback
+function read(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
 
 export function useChartColors(): ChartColors {
@@ -29,16 +28,16 @@ export function useChartColors(): ChartColors {
   return useMemo(() => {
     void theme // recompute when the theme changes
     return {
-      series1: read('--sd-chart-1', '#2a5fe6'),
-      series2: read('--sd-chart-2', '#d9621f'),
-      series3: read('--sd-chart-3', '#008f72'),
-      grid: read('--sd-border', '#e3e7ed'),
-      axis: read('--sd-fg-subtle', '#6b7280'),
-      label: read('--sd-fg-muted', '#4b5563'),
-      surface: read('--sd-surface', '#ffffff'),
-      border: read('--sd-border', '#e3e7ed'),
-      fg: read('--sd-fg', '#111827'),
-      cursor: read('--sd-surface-sunken', '#f1f3f6'),
+      series1: read('--sd-chart-1'),
+      series2: read('--sd-chart-2'),
+      series3: read('--sd-chart-3'),
+      grid: read('--sd-border'),
+      axis: read('--sd-fg-subtle'),
+      label: read('--sd-fg-muted'),
+      surface: read('--sd-surface'),
+      border: read('--sd-border'),
+      fg: read('--sd-fg'),
+      cursor: read('--sd-surface-sunken'),
     }
   }, [theme])
 }

@@ -144,7 +144,7 @@ export function ImageManager({ product, canEdit }: { product: Product; canEdit: 
             <img src={thumbnailUrl(image.url, 160) ?? image.url} alt={`Product image ${index + 1}`} className="aspect-square w-full object-cover" loading="lazy" />
             {index === 0 && <span className="absolute left-1.5 top-1.5 rounded-sm bg-primary-solid px-1.5 py-0.5 text-[11px] font-semibold text-fg-on-solid">Cover</span>}
             {canEdit && (
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 p-1">
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-scrim p-1">
                 <div className="flex gap-1">
                   <IconButton label="Move left" disabled={busy || index === 0} onClick={() => void move(index, -1)}>
                     <ArrowLeftIcon />

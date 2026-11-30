@@ -4,6 +4,7 @@ import { formatTaka } from '../../../lib/money'
 import { COURIER_LABELS } from '../../shipments/shipmentLabels'
 import { codErrorMessage } from '../codErrors'
 import { useOutstanding } from '../queries'
+import { Skeleton } from '../../../components/ui/Skeleton'
 
 /**
  * One card per courier: how much COD it still owes, split into shipments not in any settlement
@@ -16,7 +17,7 @@ export function OutstandingCards() {
     return (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading outstanding COD">
         {Array.from({ length: 2 }, (_, i) => (
-          <div key={i} className="h-28 animate-pulse rounded-lg border border-border bg-surface" />
+          <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
     )

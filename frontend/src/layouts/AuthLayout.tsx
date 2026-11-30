@@ -10,7 +10,7 @@ export function AuthLayout() {
       <main className="flex flex-1 items-start justify-center px-4 pb-10 pt-12 sm:items-center sm:pt-10">
         <div className="w-full max-w-[420px]">
           <div className="mb-6 flex items-center justify-center gap-2.5">
-            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-md bg-sidebar text-sm font-semibold text-white">
+            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-md bg-sidebar text-sm font-semibold text-sidebar-fg-strong">
               S
             </span>
             <span className="text-base font-semibold tracking-tight text-fg">SellerDesk</span>

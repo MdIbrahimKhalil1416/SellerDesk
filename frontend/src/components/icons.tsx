@@ -14,8 +14,6 @@ import {
   ChevronsRight,
   Circle,
   Download,
-  ExternalLink,
-  FileText,
   Image,
   Info,
   Layers,
@@ -26,13 +24,10 @@ import {
   Menu,
   Minus,
   Moon,
-  MoreHorizontal,
   Package,
   Pencil,
   Plus,
-  Printer,
   Receipt,
-  RefreshCw,
   Search,
   Settings,
   ShieldCheck,
@@ -84,11 +79,7 @@ export const TrashIcon = icon(Trash2)
 export const EditIcon = icon(Pencil)
 export const UserPlusIcon = icon(UserPlus)
 export const DownloadIcon = icon(Download)
-export const PrintIcon = icon(Printer)
-export const RefreshIcon = icon(RefreshCw)
-export const ExternalLinkIcon = icon(ExternalLink)
 export const LogoutIcon = icon(LogOut)
-export const MoreIcon = icon(MoreHorizontal)
 
 // Chrome
 export const MenuIcon = icon(Menu)
@@ -108,7 +99,6 @@ export const DotIcon = icon(Circle)
 
 // Content
 export const ImageIcon = icon(Image)
-export const FileIcon = icon(FileText)
 
 // Feedback
 export const InfoIcon = icon(Info)

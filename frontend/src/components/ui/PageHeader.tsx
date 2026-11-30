@@ -43,8 +43,3 @@ export function PageHeader({
     </header>
   )
 }
-
-/** A filter row under the page header: wraps on phones, aligned to the bottom of the inputs. */
-export function FilterBar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('mb-4 flex flex-wrap items-end gap-3', className)}>{children}</div>
-}

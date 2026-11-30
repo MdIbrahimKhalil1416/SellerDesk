@@ -167,7 +167,7 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="absolute right-2 top-3 rounded-md p-2 text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-white"
+                className="absolute right-2 top-3 rounded-md p-2 text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-sidebar-fg-strong"
                 aria-label="Close menu"
               >
                 <CloseIcon size={18} />
@@ -204,13 +204,13 @@ function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: bool
         {logoUrl ? (
           <img src={logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
         ) : (
-          <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-solid text-sm font-semibold text-white">
+          <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-solid text-sm font-semibold text-fg-on-solid">
             S
           </span>
         )}
         {!collapsed && (
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-white">{shopName ?? 'SellerDesk'}</div>
+            <div className="truncate text-sm font-semibold text-sidebar-fg-strong">{shopName ?? 'SellerDesk'}</div>
             <div className="text-[11px] font-medium uppercase tracking-wider text-sidebar-fg-muted">SellerDesk</div>
           </div>
         )}
@@ -236,7 +236,7 @@ function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: bool
                       cn(
                         'relative flex h-9 items-center gap-3 rounded-md text-[13px] font-medium transition-colors duration-150 ease-out',
                         collapsed ? 'justify-center px-0' : 'px-3',
-                        isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-fg hover:bg-sidebar-hover hover:text-white',
+                        isActive ? 'bg-sidebar-active text-sidebar-fg-strong' : 'text-sidebar-fg hover:bg-sidebar-hover hover:text-sidebar-fg-strong',
                       )
                     }
                   >
@@ -263,7 +263,7 @@ function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: bool
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
             className={cn(
-              'flex h-8 w-full items-center gap-2 rounded-md text-[13px] text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-white',
+              'flex h-8 w-full items-center gap-2 rounded-md text-[13px] text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-sidebar-fg-strong',
               collapsed ? 'justify-center' : 'px-3',
             )}
           >

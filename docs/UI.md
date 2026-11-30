@@ -4,7 +4,7 @@ The look and the rules of the frontend. A back-office tool used all day by selle
 dense, calm, predictable. Reference points: Shopify Admin, Stripe Dashboard, Linear. Light content
 area with a dark-navy sidebar; a dark theme uses the same tokens.
 
-Status: introduced on branch `feature/ui-redesign` (2026-11-30). Code: tokens in
+Status: **built** on branch `feature/ui-redesign` (2026-11-30): every page migrated (§11). Code: tokens in
 `frontend/src/index.css`, components in `frontend/src/components/ui`, shell in
 `frontend/src/layouts`. Every component and state can be seen at `/design` (development builds only).
 
@@ -84,7 +84,7 @@ Defined once as CSS variables in `frontend/src/index.css` (`:root` = light, `[da
 | `border-strong` | `#8B95A7` | `#66748F` | input borders (UI component, needs 3:1) | 3.02 / 3.49 on surface |
 | `fg` | `#111827` | `#E6EAF2` | primary text | 17.7 / 14.8 |
 | `fg-muted` | `#4B5563` | `#A3AEC2` | secondary text, labels | 7.6 / 7.4 |
-| `fg-subtle` | `#6B7280` | `#8A96AC` | hints, meta, placeholders | 4.8 / 5.5 (≥ 4.5 also on canvas) |
+| `fg-subtle` | `#636A77` | `#8A96AC` | hints, meta, placeholders | ≥ 4.9 on every light surface (5.4 on white) / 5.2–5.5 |
 | `primary` | `#2A5FE6` | `#5B8CFF` | links, selection, icons in active state | 5.4 / 5.2 |
 | `primary-solid` | `#2A5FE6` | `#2A5FE6` | primary button background (white text) | 5.4 |
 | `primary-solid-hover` | `#2350C8` | `#3A6EF0` | | |
@@ -99,8 +99,10 @@ Defined once as CSS variables in `frontend/src/index.css` (`:root` = light, `[da
 | `sidebar-hover` | `#16264A` | `#132140` | | |
 | `sidebar-active` | `#1D3260` | `#1A2D57` | current page (+ 3px blue indicator) | white 12.5 |
 | `sidebar-fg` / `sidebar-fg-muted` | `#C9D2E3` / `#8D9AB3` | same | nav labels / group headings | 11.3 / 6.1 |
+| `sidebar-fg-strong` | `#FFFFFF` | same | active nav item, shop name | 17.1 |
+| `backdrop` / `scrim` | navy 45 % / 60 % | black 60 % / 70 % | dialog backdrop / controls over photos | |
 | `sidebar-border` | `#1C2A45` | `#16233D` | | |
-| `chart-1` … `chart-4` | `#2A5FE6`, `#0E7C6B`, `#B54708`, `#B42318` | `#5B8CFF`, `#2BB39A`, `#FDB022`, `#F97066` | chart series (validated ≥ 3:1 on surface) | |
+| `chart-1` … `chart-3` | `#2A5FE6`, `#D9621F`, `#008F72` | `#5B8CFF`, `#E76624`, `#00A888` | chart series in fixed order (blue, orange, aqua) | validated: CVD ΔE ≥ 9.8, normal ΔE ≥ 25.7, ≥ 3:1 on surface, both themes |
 
 Status colors (success/warning/danger) are reserved for state and always come with a text label
 (`StatusPill`), never as a chart series color that means something else.
@@ -227,11 +229,41 @@ All in `frontend/src/components/ui`. Every one is shown at `/design` in every st
   (`[data-theme="dark"]` on `<html>`).
 - Toggle in the topbar (sun/moon). Choice stored in `localStorage` (`sellerdesk.theme`); applied by a
   tiny inline script in `index.html` before the first paint (no flash). UI preference only, never data.
-- Charts read their colors from the tokens (`chart-1…4`, `fg-muted` for axes, `border` for grid).
+- Charts read their colors from the tokens through `lib/chartColors.ts` (`chart-1…3`, `fg-subtle` for axes, `border` for grid);
+  SVG attributes cannot read CSS variables, so the hook resolves them per theme.
 
 ---
 
-## 10. Decisions log
+## 10. Rules for new code
+
+- Pages use **only** the shared components in `components/ui` and the token classes. No raw palette
+  classes, hex colors, gradients, blur, `rounded-xl`, heavy shadows or text glyphs as icons.
+- A list page is: `PageHeader` → filters (`TextField` with `leading={<SearchIcon />}`, `Select`, `Tabs`)
+  → `ListSkeleton` / `ErrorState` / `EmptyState` / `Table` + phone cards → `Pagination`.
+- A detail page is: `DetailSkeleton` / `ResourceError` → `PageHeader` (back link, status pill, actions)
+  → `Card`s; it names itself in the breadcrumbs with `useBreadcrumb(...)`.
+- Statuses: map each status to a `PillTone` next to its labels (`*_STATUS_TONES`) and render `StatusPill`.
+- Something missing? Add it to `components/ui`, show it at `/design` in every state, then use it.
+
+## 11. Migration result (feature/ui-redesign)
+
+| Batch | Pages |
+|-------|-------|
+| Foundation | tokens, fonts, icons, all shared components, app shell, theme, `/design`, Analytics, Profit, Expenses data layer |
+| 1 | login, register, verify email, forgot / reset password, accept invite |
+| 2 | dashboard (analytics and profit came with the foundation) |
+| 3 | orders: list, detail, new order, dialogs, timeline, product picker |
+| 4 | products (list, new, edit, variants, images), inventory (list, variant stock) |
+| 5 | customers: list, detail, new, addresses |
+| 6 | shipments, returns (list, detail), COD (unsettled, settlements, settlement detail), expenses |
+| 7 | staff (list, drawer, invite), settings, notifications (page, bell), "no access" page |
+
+Final audit: no raw palette class, hex color, gradient, blur or `animate-pulse` left in `src`
+(the default palette is off, so none can come back); every text/background pair measured AA in
+both themes (§4.1); focus visible on every control (global `:focus-visible`, menu items included);
+unused exports removed.
+
+## 12. Decisions log
 
 | # | Decision | Why |
 |---|----------|-----|
@@ -244,3 +276,8 @@ All in `frontend/src/components/ui`. Every one is shown at `/design` in every st
 | 7 | `/design` route only when `import.meta.env.DEV` | Not shipped in production bundles. |
 | 8 | No behavior changes: same API calls, routes, permission checks, query keys | Redesign is visual only; reviewed per page batch. |
 | 9 | The Profit/Expense work (uncommitted on `main` when the redesign started) is the first commit of this branch | The redesign touches the same files; a clean base commit keeps every later commit reviewable. |
+| 10 | Chart series blue / orange / aqua instead of reusing status colors | The first proposal (teal, amber, red) failed the color-vision check (amber vs red ΔE 3.9); the validated set passes in both themes. No chart shows more than two series together. |
+| 11 | Tailwind's default palette is switched off (`--color-*: initial`) | A raw class like `bg-slate-100` now generates nothing, so the token rule is enforced by the build, not only by review. |
+| 12 | Analytics migrated in the foundation commit | The shared ChartCard and DateRangePicker were extracted from it; splitting would have left a commit that does not compile. |
+| 13 | Existing sections built from token classes (bordered `bg-surface` blocks with an `h2`) were kept where they already match `Card` visually | Same tokens, radius and border as `Card`; rewriting 40+ form sections would add risk without a visible change. New code uses `Card`. |
+| 14 | Order, product, settings and customer forms keep their phone-only sticky save bar; desktop shows it inline | The old fixed bars were offset for the old 256px sidebar and broke with the new 240px / 64px sidebar. |

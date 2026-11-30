@@ -20,6 +20,10 @@ components of one feature), `components` (shared UI), `layouts`, `routes`, `lib`
 - All HTTP calls go through `api/client.ts` (`api` instance). Never call `axios` directly.
 - Access token only in memory (`api/tokenStore.ts`). Never use localStorage/sessionStorage for tokens.
 - Show backend errors with `getApiError` / `fieldErrorsOf` from `lib/apiError.ts`; switch on `code`.
+- New pages and components use **only** the shared components in `components/ui` and the design
+  tokens (`bg-surface`, `text-fg-muted`, ...); no raw Tailwind colors, hex values, gradients or
+  local copies of tables, tabs, badges, empty/error/loading states. Rules and tokens: `docs/UI.md`.
+  Missing a component? Add it to `components/ui` and to the `/design` page first.
 
 ## Backend package structure (feature-based)
 
