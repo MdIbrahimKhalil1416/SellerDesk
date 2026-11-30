@@ -3,12 +3,13 @@ import { usePermissions } from '../features/auth/usePermissions'
 import type { Permission } from '../types/auth'
 
 /**
- * Route guard: child routes render only with `permission`, otherwise a friendly "no access" page.
- * Must be inside ProtectedRoute (it assumes a logged-in user).
+ * Route guard: child routes render only with `permission` (or any one of `anyOf`), otherwise a
+ * friendly "no access" page. Must be inside ProtectedRoute (it assumes a logged-in user).
  */
-export function RequirePermission({ permission }: { permission: Permission }) {
+export function RequirePermission({ permission, anyOf }: { permission?: Permission; anyOf?: Permission[] }) {
   const { can } = usePermissions()
-  if (can(permission)) return <Outlet />
+  const needed = anyOf ?? (permission ? [permission] : [])
+  if (needed.some((p) => can(p))) return <Outlet />
 
   return (
     <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">

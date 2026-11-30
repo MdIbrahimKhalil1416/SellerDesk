@@ -24,6 +24,8 @@ export type Permission =
   | 'COD_MANAGE'
   | 'ANALYTICS_VIEW'
   | 'REPORT_VIEW'
+  | 'PROFIT_VIEW'
+  | 'EXPENSE_MANAGE'
 
 export type UserStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'DISABLED'
 

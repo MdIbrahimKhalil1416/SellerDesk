@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { DateRangePicker } from '../../components/ui/DateRangePicker'
+import { PageHeader } from '../../components/ui/PageHeader'
 import type { DateRange, Granularity } from '../../types/analytics'
 import { daysIn, defaultGranularity, MAX_DAILY_DAYS, type Preset, rangeFromParams, rangeLabel } from './analyticsRange'
 import { CourierChart, FunnelChart, ReturnReasonsChart, TopProductsChart } from './components/BreakdownCharts'
 import { CodOutstandingCard } from './components/CodOutstandingCard'
-import { DateRangePicker } from './components/DateRangePicker'
 import { KpiCards } from './components/KpiCards'
 import { SalesChart } from './components/SalesChart'
 
@@ -26,28 +27,27 @@ export function AnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Analytics</h1>
-          <p className="text-sm text-slate-500">
-            {rangeLabel(range)} · Bangladesh time · may be up to 2 minutes behind
-          </p>
-        </div>
-        <DateRangePicker
-          key={`${range.from}:${range.to}`}
-          preset={preset}
-          range={range}
-          onPreset={(p) => setRange(p)}
-          onCustom={(r) => setRange('custom', r)}
-        />
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Analytics"
+        description={`${rangeLabel(range)} · Bangladesh time · may be up to 2 minutes behind`}
+        actions={
+          <DateRangePicker
+            key={`${range.from}:${range.to}`}
+            preset={preset}
+            range={range}
+            onPreset={(p) => setRange(p)}
+            onCustom={(r) => setRange('custom', r)}
+          />
+        }
+        className="mb-0"
+      />
 
       <KpiCards range={range} />
 
       <SalesChart range={range} granularity={granularity} onGranularity={setChosen} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <TopProductsChart range={range} />
         <FunnelChart range={range} />
         <ReturnReasonsChart range={range} />

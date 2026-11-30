@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
+import { DialogActions } from './Modal'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -16,11 +17,18 @@ interface ConfirmDialogProps {
 /** A small modal "Are you sure?". Escape or the backdrop cancels; focus starts on Cancel. */
 export function ConfirmDialog({ open, title, children, confirmLabel, danger, loading, onConfirm, onCancel }: ConfirmDialogProps) {
   const titleId = useId()
+  const bodyId = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
+    const previous = document.activeElement as HTMLElement | null
     cancelRef.current?.focus()
+    return () => previous?.focus?.()
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !loading && onCancel()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -29,24 +37,28 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger, loa
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={() => !loading && onCancel()} />
-      <div role="alertdialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
-        <h2 id={titleId} className="text-base font-semibold text-slate-900">
+      <div className="absolute inset-0 animate-fade-in bg-backdrop" onClick={() => !loading && onCancel()} />
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        className="relative w-full max-w-md animate-pop-in rounded-lg border border-border bg-surface p-5 shadow-overlay"
+      >
+        <h2 id={titleId} className="text-[15px] font-semibold text-fg">
           {title}
         </h2>
-        <div className="mt-2 text-sm text-slate-600">{children}</div>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div id={bodyId} className="mt-2 text-sm text-fg-muted">
+          {children}
+        </div>
+        <DialogActions>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={loading}>
             Cancel
           </Button>
-          <Button
-            onClick={onConfirm}
-            loading={loading}
-            className={danger ? 'bg-red-600 hover:bg-red-500 focus-visible:outline-red-600 disabled:bg-red-400' : undefined}
-          >
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>
-        </div>
+        </DialogActions>
       </div>
     </div>
   )

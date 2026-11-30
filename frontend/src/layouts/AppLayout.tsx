@@ -1,43 +1,111 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BoxIcon, CashIcon, ChartIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon, OrdersIcon, ReturnIcon, SettingsIcon, ShieldIcon, TruckIcon, UsersIcon } from '../components/icons'
-import { Spinner } from '../components/ui/Spinner'
+import {
+  BoxIcon,
+  CashIcon,
+  ChartIcon,
+  CloseIcon,
+  CollapseIcon,
+  ExpandIcon,
+  HomeIcon,
+  LayersIcon,
+  LogoutIcon,
+  MenuIcon,
+  MoonIcon,
+  OrdersIcon,
+  ProfitIcon,
+  ReceiptIcon,
+  ReturnIcon,
+  SettingsIcon,
+  ShieldIcon,
+  SunIcon,
+  TruckIcon,
+  UsersIcon,
+  ChevronDownIcon,
+} from '../components/icons'
+import { Avatar } from '../components/ui/Avatar'
+import { Dropdown } from '../components/ui/Dropdown'
+import { ToastProvider } from '../components/ui/Toast'
 import { useAuth } from '../features/auth/authContext'
-import { useShop } from '../features/settings/queries'
-import { thumbnailUrl } from '../lib/imageUrl'
 import { usePermissions } from '../features/auth/usePermissions'
-import type { Permission } from '../types/auth'
-import { cn } from '../lib/cn'
 import { NotificationBell } from '../features/notifications/components/NotificationBell'
+import { useShop } from '../features/settings/queries'
+import { cn } from '../lib/cn'
+import { thumbnailUrl } from '../lib/imageUrl'
+import { useTheme } from '../lib/theme'
+import type { Permission } from '../types/auth'
+import { Breadcrumbs } from './Breadcrumbs'
 
 interface NavItem {
   label: string
-  to?: string // no `to` = not built yet
+  to: string
   icon: ReactNode
   /** Shown only to users with this permission. */
   permission?: Permission
+  /** Shown to users with any one of these permissions. */
+  anyOf?: Permission[]
 }
 
-const NAV: NavItem[] = [
-  { label: 'Dashboard', to: '/dashboard', icon: <HomeIcon /> },
-  { label: 'Analytics', to: '/analytics', icon: <ChartIcon />, permission: 'ANALYTICS_VIEW' },
-  { label: 'Orders', to: '/orders', icon: <OrdersIcon />, permission: 'ORDER_VIEW' },
-  { label: 'Shipments', to: '/shipments', icon: <TruckIcon />, permission: 'ORDER_VIEW' },
-  { label: 'Returns', to: '/returns', icon: <ReturnIcon />, permission: 'RETURN_VIEW' },
-  { label: 'COD', to: '/cod', icon: <CashIcon />, permission: 'COD_VIEW' },
-  { label: 'Products', to: '/products', icon: <BoxIcon />, permission: 'PRODUCT_VIEW' },
-  { label: 'Inventory', to: '/inventory', icon: <LayersIcon />, permission: 'STOCK_VIEW' },
-  { label: 'Customers', to: '/customers', icon: <UsersIcon />, permission: 'CUSTOMER_VIEW' },
-  { label: 'Staff', to: '/staff', icon: <ShieldIcon />, permission: 'STAFF_MANAGE' },
-  { label: 'Settings', to: '/settings', icon: <SettingsIcon />, permission: 'SHOP_SETTINGS' },
+/** Groups of the sidebar (docs/UI.md §5). A group without any visible item is not shown. */
+const NAV: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: 'Overview',
+    items: [
+      { label: 'Dashboard', to: '/dashboard', icon: <HomeIcon size={18} /> },
+      { label: 'Analytics', to: '/analytics', icon: <ChartIcon size={18} />, permission: 'ANALYTICS_VIEW' },
+      { label: 'Profit', to: '/profit', icon: <ProfitIcon size={18} />, permission: 'PROFIT_VIEW' },
+    ],
+  },
+  {
+    label: 'Sales',
+    items: [
+      { label: 'Orders', to: '/orders', icon: <OrdersIcon size={18} />, permission: 'ORDER_VIEW' },
+      { label: 'Shipments', to: '/shipments', icon: <TruckIcon size={18} />, permission: 'ORDER_VIEW' },
+      { label: 'Returns', to: '/returns', icon: <ReturnIcon size={18} />, permission: 'RETURN_VIEW' },
+      { label: 'Customers', to: '/customers', icon: <UsersIcon size={18} />, permission: 'CUSTOMER_VIEW' },
+    ],
+  },
+  {
+    label: 'Catalog',
+    items: [
+      { label: 'Products', to: '/products', icon: <BoxIcon size={18} />, permission: 'PRODUCT_VIEW' },
+      { label: 'Inventory', to: '/inventory', icon: <LayersIcon size={18} />, permission: 'STOCK_VIEW' },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { label: 'COD', to: '/cod', icon: <CashIcon size={18} />, permission: 'COD_VIEW' },
+      { label: 'Expenses', to: '/expenses', icon: <ReceiptIcon size={18} />, anyOf: ['PROFIT_VIEW', 'EXPENSE_MANAGE'] },
+    ],
+  },
+  {
+    label: 'Shop',
+    items: [
+      { label: 'Staff', to: '/staff', icon: <ShieldIcon size={18} />, permission: 'STAFF_MANAGE' },
+      { label: 'Settings', to: '/settings', icon: <SettingsIcon size={18} />, permission: 'SHOP_SETTINGS' },
+    ],
+  },
 ]
 
+const COLLAPSED_KEY = 'sellerdesk.sidebarCollapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 /**
- * Logged-in frame. Large screens: fixed sidebar on the left. Small screens: the sidebar becomes
- * a drawer opened with the menu button and closed by the backdrop, Escape, or clicking a link.
+ * The logged-in frame (docs/UI.md §5). Large screens: a fixed navy sidebar (collapsible to icons,
+ * remembered per browser). Small screens: the sidebar is a drawer opened with the menu button and
+ * closed by the backdrop, Escape, or clicking a link.
  */
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
 
   // Close the drawer on every page change, also when a page navigates by itself
@@ -60,88 +128,150 @@ export function AppLayout() {
     }
   }, [drawerOpen])
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block">
-        <Sidebar />
-      </aside>
+  function toggleCollapsed() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1')
+      } catch {
+        // Storage blocked: the choice lasts for this visit.
+      }
+      return !c
+    })
+  }
 
-      {/* Mobile drawer */}
-      <div className={cn('fixed inset-0 z-40 lg:hidden', drawerOpen ? 'pointer-events-auto' : 'pointer-events-none')} aria-hidden={!drawerOpen}>
-        <div
-          className={cn('absolute inset-0 bg-slate-900/40 transition-opacity', drawerOpen ? 'opacity-100' : 'opacity-0')}
-          onClick={() => setDrawerOpen(false)}
-        />
+  return (
+    <ToastProvider>
+      <div className="min-h-screen bg-canvas text-fg">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-overlay"
+        >
+          Skip to content
+        </a>
+
+        {/* Desktop sidebar */}
         <aside
           className={cn(
-            'absolute inset-y-0 left-0 w-72 max-w-[85%] bg-white shadow-xl transition-transform duration-200',
-            drawerOpen ? 'translate-x-0' : '-translate-x-full',
+            'fixed inset-y-0 left-0 z-30 hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:block',
+            collapsed ? 'w-16' : 'w-60',
           )}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation"
         >
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(false)}
-            className="absolute right-3 top-3 rounded-md p-2 text-slate-500 hover:bg-slate-100"
-            aria-label="Close menu"
-          >
-            <CloseIcon />
-          </button>
-          <Sidebar onNavigate={() => setDrawerOpen(false)} />
+          <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
         </aside>
-      </div>
 
-      <div className="lg:pl-64">
-        <TopBar onOpenMenu={() => setDrawerOpen(true)} />
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
-        </main>
+        {/* Mobile drawer */}
+        {drawerOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <div className="absolute inset-0 animate-fade-in bg-backdrop" onClick={() => setDrawerOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-72 max-w-[85%] animate-slide-in-left bg-sidebar shadow-overlay" role="dialog" aria-modal="true" aria-label="Navigation">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="absolute right-2 top-3 rounded-md p-2 text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-white"
+                aria-label="Close menu"
+              >
+                <CloseIcon size={18} />
+              </button>
+              <Sidebar collapsed={false} onNavigate={() => setDrawerOpen(false)} />
+            </aside>
+          </div>
+        )}
+
+        <div className={cn('transition-[padding] duration-200 ease-out', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
+          <TopBar onOpenMenu={() => setDrawerOpen(true)} />
+          <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6 lg:px-8">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   )
 }
 
 /** @param onNavigate called when a link is clicked (closes the mobile drawer) */
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: boolean; onNavigate?: () => void; onToggleCollapsed?: () => void }) {
   const shopName = useShopName()
+  const logoUrl = thumbnailUrl(useShop().data?.logoUrl ?? null, 64)
   const { can } = usePermissions()
-  const items = NAV.filter((item) => !item.permission || can(item.permission))
+  const groups = NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => (item.anyOf ? item.anyOf.some((p) => can(p)) : !item.permission || can(item.permission))),
+  })).filter((g) => g.items.length > 0)
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="border-b border-slate-200 px-5 py-4">
-        <div className="text-lg font-semibold text-indigo-600">SellerDesk</div>
-        {shopName && <div className="truncate text-sm text-slate-500">{shopName}</div>}
-      </div>
-      <nav className="flex-1 space-y-1 p-3" aria-label="Main">
-        {items.map((item) =>
-          item.to ? (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
-                  isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                )
-              }
-            >
-              {item.icon}
-              {item.label}
-            </NavLink>
-          ) : (
-            <span key={item.label} className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400">
-              {item.icon}
-              {item.label}
-              <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs">Soon</span>
-            </span>
-          ),
+    <div className="flex h-full flex-col text-sidebar-fg">
+      <div className={cn('flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border', collapsed ? 'justify-center px-2' : 'px-4')}>
+        {logoUrl ? (
+          <img src={logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+        ) : (
+          <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-solid text-sm font-semibold text-white">
+            S
+          </span>
         )}
+        {!collapsed && (
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-white">{shopName ?? 'SellerDesk'}</div>
+            <div className="text-[11px] font-medium uppercase tracking-wider text-sidebar-fg-muted">SellerDesk</div>
+          </div>
+        )}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Main">
+        {groups.map((group) => (
+          <div key={group.label} className="mb-4 last:mb-0">
+            {collapsed ? (
+              <div className="mx-3 mb-2 border-t border-sidebar-border first:hidden" aria-hidden="true" />
+            ) : (
+              <div className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-fg-muted">{group.label}</div>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    onClick={onNavigate}
+                    title={collapsed ? item.label : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    className={({ isActive }) =>
+                      cn(
+                        'relative flex h-9 items-center gap-3 rounded-md text-[13px] font-medium transition-colors duration-150 ease-out',
+                        collapsed ? 'justify-center px-0' : 'px-3',
+                        isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-fg hover:bg-sidebar-hover hover:text-white',
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-primary" />}
+                        {item.icon}
+                        {!collapsed && <span className="truncate">{item.label}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
+
+      {onToggleCollapsed && (
+        <div className="border-t border-sidebar-border p-2">
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            className={cn(
+              'flex h-8 w-full items-center gap-2 rounded-md text-[13px] text-sidebar-fg-muted transition-colors duration-150 ease-out hover:bg-sidebar-hover hover:text-white',
+              collapsed ? 'justify-center' : 'px-3',
+            )}
+          >
+            {collapsed ? <ExpandIcon /> : <CollapseIcon />}
+            {!collapsed && 'Collapse'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -149,50 +279,59 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user, logout } = useAuth()
   const shopName = useShopName()
-  const logoUrl = thumbnailUrl(useShop().data?.logoUrl ?? null, 36)
-  const [loggingOut, setLoggingOut] = useState(false)
-
-  async function onLogout() {
-    setLoggingOut(true)
-    await logout() // navigates to /login; this component unmounts
-  }
-
-  const initials = (user?.name ?? '?')
-    .split(/\s+/)
-    .map((part) => part[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
+  const { theme, toggle } = useTheme()
+  const role = user?.role.replace('_', ' ').toLowerCase()
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <button type="button" onClick={onOpenMenu} className="-ml-2 rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Open menu">
-          <MenuIcon />
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        className="-ml-1.5 rounded-md p-2 text-fg-muted transition-colors duration-150 ease-out hover:bg-surface-sunken hover:text-fg lg:hidden"
+        aria-label="Open menu"
+      >
+        <MenuIcon size={18} />
+      </button>
+      <div className="min-w-0 flex-1">
+        <Breadcrumbs />
+      </div>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={toggle}
+          className="rounded-md p-2 text-fg-muted transition-colors duration-150 ease-out hover:bg-surface-sunken hover:text-fg"
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+        >
+          {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {logoUrl && <img src={logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover" />}
-          <p className="truncate text-sm font-semibold text-slate-900">{shopName ?? 'SellerDesk'}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* Notifications belong to a shop; the platform admin has none. */}
-          {user && user.role !== 'PLATFORM_ADMIN' && <NotificationBell />}
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium text-slate-900">{user?.name}</p>
-            <p className="text-xs text-slate-500">{user?.role.replace('_', ' ').toLowerCase()}</p>
-          </div>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700" aria-hidden="true">
-            {initials}
-          </span>
-          <button
-            type="button"
-            onClick={() => void onLogout()}
-            disabled={loggingOut}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            {loggingOut ? <Spinner /> : <LogoutIcon />}
-            <span className="hidden sm:inline">{loggingOut ? 'Logging out…' : 'Log out'}</span>
-          </button>
+        {/* Notifications belong to a shop; the platform admin has none. */}
+        {user && user.role !== 'PLATFORM_ADMIN' && <NotificationBell />}
+        <div className="ml-1">
+          <Dropdown
+            triggerLabel={`Account menu for ${user?.name ?? 'you'}`}
+            triggerClassName="py-1 pl-1 pr-1.5"
+            trigger={
+              <>
+                <Avatar name={user?.name} size="sm" />
+                <span className="hidden max-w-40 truncate text-[13px] font-medium text-fg sm:inline">{user?.name}</span>
+                <span className="hidden text-fg-subtle sm:inline">
+                  <ChevronDownIcon size={14} />
+                </span>
+              </>
+            }
+            header={
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-fg">{user?.name}</p>
+                <p className="truncate text-xs text-fg-muted">{user?.email}</p>
+                <p className="mt-1 truncate text-xs capitalize text-fg-subtle">
+                  {role}
+                  {shopName ? ` · ${shopName}` : ''}
+                </p>
+              </div>
+            }
+            items={[{ label: 'Log out', icon: <LogoutIcon />, onSelect: () => void logout() }]}
+          />
         </div>
       </div>
     </header>

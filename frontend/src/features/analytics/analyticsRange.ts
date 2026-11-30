@@ -1,4 +1,5 @@
 import { errorMessage, getApiError } from '../../lib/apiError'
+import { daysIn } from '../../lib/dateRange'
 import type { DateRange, FunnelStatus, Granularity } from '../../types/analytics'
 
 /**
@@ -7,66 +8,23 @@ import type { DateRange, FunnelStatus, Granularity } from '../../types/analytics
  * user whose computer is set to another time zone.
  */
 
-export type Preset = 'today' | '7d' | '30d' | 'custom'
-
-export const PRESETS: Array<{ value: Exclude<Preset, 'custom'>; label: string; days: number }> = [
-  { value: 'today', label: 'Today', days: 1 },
-  { value: '7d', label: '7 days', days: 7 },
-  { value: '30d', label: '30 days', days: 30 },
-]
-
-/** The server's limits (docs/API.md §9b). */
-export const MAX_DAYS = 366
+/** The server's limit for daily buckets (docs/API.md §9b). */
 export const MAX_DAILY_DAYS = 92
 
-const dhakaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' })
-
-/** Today in Dhaka as "YYYY-MM-DD". */
-export function dhakaToday(now = new Date()): string {
-  return dhakaDay.format(now)
-}
-
-/** "2026-11-29" + n days (calendar arithmetic in UTC, so no time zone can shift the day). */
-export function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
-/** Days in the inclusive range. */
-export function daysIn(range: DateRange): number {
-  return Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1
-}
-
-export function presetRange(preset: Exclude<Preset, 'custom'>, today = dhakaToday()): DateRange {
-  const days = PRESETS.find((p) => p.value === preset)?.days ?? 30
-  return { from: addDays(today, -(days - 1)), to: today }
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-
-/** Why a custom range would be refused by the server, or null when it is fine. */
-export function rangeProblem(range: DateRange, today = dhakaToday()): string | null {
-  if (!DAY.test(range.from) || !DAY.test(range.to)) return 'Pick both dates.'
-  if (range.from > range.to) return 'The start date must not be after the end date.'
-  if (range.to > today) return 'The end date cannot be in the future.'
-  if (daysIn(range) > MAX_DAYS) return `A range can be at most ${MAX_DAYS} days.`
-  return null
-}
-
-/**
- * The range from the URL (?range=7d or ?range=custom&from=..&to=..). Anything missing or invalid
- * falls back to the last 30 days.
- */
-export function rangeFromParams(params: URLSearchParams, today = dhakaToday()): { preset: Preset; range: DateRange } {
-  const preset = params.get('range')
-  if (preset === 'custom') {
-    const range = { from: params.get('from') ?? '', to: params.get('to') ?? '' }
-    if (rangeProblem(range, today) === null) return { preset: 'custom', range }
-  }
-  const known = PRESETS.find((p) => p.value === preset)?.value ?? '30d'
-  return { preset: known, range: presetRange(known, today) }
-}
+// Generic range helpers live in lib/dateRange.ts (shared with Profit and the DateRangePicker).
+export {
+  addDays,
+  daysIn,
+  dhakaToday,
+  MAX_DAYS,
+  PRESETS,
+  PROFIT_PRESETS,
+  presetRange,
+  rangeFromParams,
+  rangeProblem,
+  type Preset,
+  type PresetOption,
+} from '../../lib/dateRange'
 
 /** Daily buckets up to 92 days, else weekly (the server refuses day for longer ranges). */
 export function defaultGranularity(range: DateRange): Granularity {
@@ -113,20 +71,6 @@ export const FUNNEL_LABELS: Record<FunnelStatus, string> = {
   PACKED: 'Packed',
   SHIPPED: 'Shipped',
   DELIVERED: 'Delivered',
-}
-
-/**
- * Chart colours. Picked to keep at least 3:1 contrast against white (WCAG 1.4.11) and to stay
- * apart for the common colour-vision deficiencies; every chart also has text labels or a table,
- * so colour is never the only way to read it.
- */
-export const CHART_COLORS = {
-  primary: '#4f46e5', // indigo-600
-  secondary: '#0f766e', // teal-700
-  warning: '#b45309', // amber-700
-  danger: '#b91c1c', // red-700
-  grid: '#e2e8f0', // slate-200
-  axis: '#475569', // slate-600
 }
 
 const ANALYTICS_ERROR_MESSAGES: Record<string, string> = {

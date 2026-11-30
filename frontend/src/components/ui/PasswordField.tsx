@@ -13,7 +13,7 @@ export function PasswordField(props: Omit<TextFieldProps, 'type' | 'trailing'>) 
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          className="rounded px-2 py-1 text-xs font-medium text-fg-muted transition-colors duration-150 ease-out hover:bg-surface-sunken hover:text-fg"
           aria-label={visible ? 'Hide password' : 'Show password'}
         >
           {visible ? 'Hide' : 'Show'}

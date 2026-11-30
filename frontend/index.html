@@ -5,6 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SellerDesk</title>
+    <!-- Theme before the first paint (no flash). UI preference only; see docs/UI.md §9. -->
+    <script>
+      try {
+        if (localStorage.getItem('sellerdesk.theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

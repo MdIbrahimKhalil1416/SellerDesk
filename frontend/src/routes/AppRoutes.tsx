@@ -7,6 +7,7 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { ExpenseListPage } from '../features/expenses/ExpenseListPage'
 import { CodPage } from '../features/cod/CodPage'
 import { SettlementDetailPage } from '../features/cod/SettlementDetailPage'
 import { SettlementListPage } from '../features/cod/SettlementListPage'
@@ -36,6 +37,9 @@ import { RequirePermission } from './RequirePermission'
 
 // Loaded on first visit: the chart library is large and most users never open this page.
 const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
+const ProfitPage = lazy(() => import('../features/profit/ProfitPage').then((m) => ({ default: m.ProfitPage })))
+// Development builds only: `import.meta.env.DEV` is false in production, so Vite drops this chunk.
+const DesignPage = import.meta.env.DEV ? lazy(() => import('../features/design/DesignPage').then((m) => ({ default: m.DesignPage }))) : null
 
 export function AppRoutes() {
   return (
@@ -63,6 +67,16 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          {DesignPage && (
+            <Route
+              path="/design"
+              element={
+                <Suspense fallback={<FullPageSpinner />}>
+                  <DesignPage />
+                </Suspense>
+              }
+            />
+          )}
           {/* Every shop user; the list holds only the types their permissions allow. */}
           <Route path="/notifications" element={<NotificationsPage />} />
           {/* Status buttons follow each order's allowedActions (status + the user's permissions). */}
@@ -93,6 +107,21 @@ export function AppRoutes() {
                 </Suspense>
               }
             />
+          </Route>
+          {/* Profit numbers, margins and expense totals; reveals cost prices. */}
+          <Route element={<RequirePermission permission="PROFIT_VIEW" />}>
+            <Route
+              path="/profit"
+              element={
+                <Suspense fallback={<FullPageSpinner />}>
+                  <ProfitPage />
+                </Suspense>
+              }
+            />
+          </Route>
+          {/* Read with PROFIT_VIEW or EXPENSE_MANAGE; add / edit / archive buttons need EXPENSE_MANAGE. */}
+          <Route element={<RequirePermission anyOf={['PROFIT_VIEW', 'EXPENSE_MANAGE']} />}>
+            <Route path="/expenses" element={<ExpenseListPage />} />
           </Route>
           <Route element={<RequirePermission permission="ORDER_CREATE" />}>
             <Route path="/orders/new" element={<OrderCreatePage />} />
