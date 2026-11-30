@@ -1249,7 +1249,7 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
             String json = com.sellerdesk.returns.ReturnTestApi.createJson(bRequestId, "WRONG_ITEM",
                     ",\"shopId\":\"%s\"".formatted(shopB.shopId()), com.sellerdesk.returns.ReturnTestApi.line(variantOfA, 1));
 
-            String created = mockMvc.perform(com.sellerdesk.returns.ReturnTestApi.createRequest(orderOfA, json)
+            String created = mockMvc.perform(com.sellerdesk.returns.ReturnTestApi.createRawRequest(orderOfA, json)
                             .header("Authorization", shopA.bearer()))
                     .andExpect(status().isCreated())
                     .andReturn().getResponse().getContentAsString();

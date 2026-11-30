@@ -280,12 +280,12 @@ class ReturnIntegrationTest extends MongoIntegrationTestBase {
         String requestId = UUID.randomUUID().toString();
         String json = ReturnTestApi.createJson(requestId, "DAMAGED", "", line(v, 1));
 
-        String first = ReturnTestApi.id(mockMvc.perform(ReturnTestApi.createRequest(orderId, json).header("Authorization", owner.bearer()))
+        String first = ReturnTestApi.id(mockMvc.perform(ReturnTestApi.createRawRequest(orderId, json).header("Authorization", owner.bearer()))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        mockMvc.perform(ReturnTestApi.createRequest(orderId, json).header("Authorization", owner.bearer()))
+        mockMvc.perform(ReturnTestApi.createRawRequest(orderId, json).header("Authorization", owner.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(first));
-        mockMvc.perform(ReturnTestApi.createRequest(orderId, ReturnTestApi.createJson(requestId, "DAMAGED", "", line(v, 2)))
+        mockMvc.perform(ReturnTestApi.createRawRequest(orderId, ReturnTestApi.createJson(requestId, "DAMAGED", "", line(v, 2)))
                         .header("Authorization", owner.bearer()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("REQUEST_ID_REUSED"));
@@ -296,7 +296,7 @@ class ReturnIntegrationTest extends MongoIntegrationTestBase {
     void reasonOtherNeedsNotes() throws Exception {
         String v = api.variantWithStock(owner.bearer(), "RT-OT", 5);
         String orderId = api.orderIn(owner.bearer(), "DELIVERED", line(v, 1));
-        mockMvc.perform(ReturnTestApi.createRequest(orderId, ReturnTestApi.createJson(UUID.randomUUID().toString(), "OTHER", "",
+        mockMvc.perform(ReturnTestApi.createRawRequest(orderId, ReturnTestApi.createJson(UUID.randomUUID().toString(), "OTHER", "",
                         line(v, 1))).header("Authorization", owner.bearer()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("notes"));

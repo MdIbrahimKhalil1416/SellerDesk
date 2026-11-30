@@ -56,13 +56,18 @@ public final class ReturnTestApi {
                 String.join(",", lines), extra);
     }
 
-    public static MockHttpServletRequestBuilder createRequest(String orderId, String json) {
+    /**
+     * A create request with this exact JSON body. Named differently from {@link #createRequest(String, String...)}
+     * on purpose: with the same name, {@code createRequest(orderId, line(...))} would pick this
+     * one-String method and send a bare item line as the body.
+     */
+    public static MockHttpServletRequestBuilder createRawRequest(String orderId, String json) {
         return post("/api/v1/orders/{id}/returns", orderId).contentType(MediaType.APPLICATION_JSON).content(json);
     }
 
     /** A WRONG_ITEM return with a fresh requestId. */
     public static MockHttpServletRequestBuilder createRequest(String orderId, String... lines) {
-        return createRequest(orderId, createJson(UUID.randomUUID().toString(), "WRONG_ITEM", "", lines));
+        return createRawRequest(orderId, createJson(UUID.randomUUID().toString(), "WRONG_ITEM", "", lines));
     }
 
     public ResultActions create(String bearer, String orderId, String... lines) throws Exception {

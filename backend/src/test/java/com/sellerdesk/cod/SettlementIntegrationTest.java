@@ -51,8 +51,10 @@ class SettlementIntegrationTest extends MongoIntegrationTestBase {
 
     @Test
     void deliveredAndReturnedShipmentsGetTheirPayoutAndASettlementAddsThemUp() throws Exception {
-        CodTestApi.Parcel d1 = api.delivered(owner.bearer(), "COD-D1");
-        CodTestApi.Parcel d2 = api.delivered(owner.bearer(), "COD-D2");
+        // 5 units each (COD ৳110): two such deliveries outweigh one ৳60 return fee, so the courier
+        // owes the shop and the settlement is allowed (2 units, COD ৳80, would add up below zero).
+        CodTestApi.Parcel d1 = api.delivered(owner.bearer(), "COD-D1", 5);
+        CodTestApi.Parcel d2 = api.delivered(owner.bearer(), "COD-D2", 5);
         CodTestApi.Parcel r1 = api.returned(owner.bearer(), "COD-R1");
         // Delivered: COD − ৳60 − 1 %. Returned: −৳60.
         assertThat(d1.expectedPayout()).isEqualTo(d1.codAmount() - 6_000 - (d1.codAmount() + 50) / 100);

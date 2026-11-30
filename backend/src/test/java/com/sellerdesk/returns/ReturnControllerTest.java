@@ -138,12 +138,12 @@ class ReturnControllerTest extends MongoIntegrationTestBase {
                 "{\"requestId\":\"%s\",\"reason\":\"WRONG_ITEM\",\"items\":[%s]}".formatted(requestId, line(variantId, 0)),
                 ReturnTestApi.createJson(requestId, "WRONG_ITEM", ",\"returnShippingLoss\":-1", line(variantId, 1)),
                 ReturnTestApi.createJson(requestId, "WRONG_ITEM", "", line(variantId, 1), line(variantId, 1)))) {
-            mockMvc.perform(ReturnTestApi.createRequest(orderId, bad).header("Authorization", bearer))
+            mockMvc.perform(ReturnTestApi.createRawRequest(orderId, bad).header("Authorization", bearer))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         }
         // Unknown enum and decimals cannot be read at all.
-        mockMvc.perform(ReturnTestApi.createRequest(orderId, ReturnTestApi.createJson(requestId, "LOST", "", line(variantId, 1)))
+        mockMvc.perform(ReturnTestApi.createRawRequest(orderId, ReturnTestApi.createJson(requestId, "LOST", "", line(variantId, 1)))
                         .header("Authorization", bearer))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));

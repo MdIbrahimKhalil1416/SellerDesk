@@ -105,7 +105,8 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
         assertThat(user.getString("name")).isEqualTo("Karim Hossain");
         assertThat(user.get("invitedBy")).isEqualTo(new ObjectId(owner.userId()));
         assertThat(user.getList("permissions", String.class))
-                .containsExactlyInAnyOrder("PRODUCT_VIEW", "STOCK_VIEW", "ORDER_VIEW", "ORDER_FULFILL");
+                .containsExactlyInAnyOrder("PRODUCT_VIEW", "STOCK_VIEW", "ORDER_VIEW", "ORDER_FULFILL",
+                        "RETURN_VIEW", "RETURN_MANAGE");
         assertThat(invitationDoc(invitationId).getString("status")).isEqualTo("ACCEPTED");
         assertThat(invitationDoc(invitationId).get("acceptedUserId")).isEqualTo(new ObjectId(userId));
 
@@ -396,7 +397,7 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
                 .andExpect(jsonPath("$.permissions.length()").value(21))
                 .andExpect(jsonPath("$.permissions[0].code").value("SHOP_SETTINGS"))
                 .andExpect(jsonPath("$.permissions[0].description").value("Edit shop profile and settings"))
-                .andExpect(jsonPath("$.roleDefaults.PACKER.length()").value(4))
+                .andExpect(jsonPath("$.roleDefaults.PACKER.length()").value(6))
                 .andExpect(jsonPath("$.roleDefaults.SHOP_OWNER").doesNotExist());
     }
 }

@@ -34,7 +34,12 @@ public final class CodTestApi {
 
     /** A packed order, booked, picked up and delivered with the mock's fees in the webhook. */
     public Parcel delivered(String bearer, String sku) throws Exception {
-        Booked b = booked(bearer, sku);
+        return delivered(bearer, sku, 2);
+    }
+
+    /** Like {@link #delivered(String, String)} with {@code quantity} units of the ৳10 test variant. */
+    public Parcel delivered(String bearer, String sku, int quantity) throws Exception {
+        Booked b = booked(bearer, sku, quantity);
         long charge = MockFees.courierCharge(DeliveryZone.INSIDE_DHAKA);
         long codFee = MockFees.codFee(b.codAmount);
         courier.webhook(CourierTestApi.webhookJson(UUID.randomUUID().toString(), b.consignment, "delivered",
@@ -64,7 +69,11 @@ public final class CodTestApi {
     }
 
     private Booked booked(String bearer, String sku) throws Exception {
-        String orderId = courier.packedOrder(bearer, sku)[1];
+        return booked(bearer, sku, 2);
+    }
+
+    private Booked booked(String bearer, String sku, int quantity) throws Exception {
+        String orderId = courier.packedOrder(bearer, sku, quantity)[1];
         String shipment = courier.sendOk(bearer, orderId);
         String consignment = CourierTestApi.consignmentId(shipment);
         courier.webhook(consignment, "picked_up").andExpect(status().isOk());

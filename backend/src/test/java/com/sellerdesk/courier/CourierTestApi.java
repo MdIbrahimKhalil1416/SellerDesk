@@ -31,10 +31,15 @@ public final class CourierTestApi {
 
     /** A product with stock 10 and a PACKED order of 2 units of it; returns {variantId, orderId}. */
     public String[] packedOrder(String bearer, String sku) throws Exception {
+        return packedOrder(bearer, sku, 2);
+    }
+
+    /** Like {@link #packedOrder(String, String)} with {@code quantity} units (stock is 10). */
+    public String[] packedOrder(String bearer, String sku, int quantity) throws Exception {
         String variantId = ProductTestApi.variantId(new ProductTestApi(mockMvc).createOk(bearer, "Courier Tee " + sku, sku), 0);
         new InventoryTestApi(mockMvc).restockOk(bearer, variantId, 10);
         OrderTestApi orders = new OrderTestApi(mockMvc);
-        String orderId = orders.createOrder(bearer, variantId, 2);
+        String orderId = orders.createOrder(bearer, variantId, quantity);
         orders.actionOk(bearer, orderId, "confirm");
         orders.actionOk(bearer, orderId, "pack");
         return new String[] {variantId, orderId};
