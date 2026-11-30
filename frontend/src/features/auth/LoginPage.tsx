@@ -57,19 +57,19 @@ export function LoginPage() {
         <div>
           <PasswordField label="Password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <div className="mt-2 text-right">
-            <Link to="/forgot-password" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">
+            <Link to="/forgot-password" className="text-sm font-medium text-primary hover:underline">
               Forgot password?
             </Link>
           </div>
         </div>
-        <Button type="submit" fullWidth loading={login.isPending}>
+        <Button type="submit" fullWidth size="lg" loading={login.isPending}>
           {login.isPending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-fg-muted">
         New to SellerDesk?{' '}
-        <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-500">
+        <Link to="/register" className="font-semibold text-primary hover:underline">
           Create your shop
         </Link>
       </p>

@@ -35,14 +35,14 @@ export function ForgotPasswordPage() {
 
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-        <Button type="submit" fullWidth loading={forgot.isPending}>
+        <Button type="submit" fullWidth size="lg" loading={forgot.isPending}>
           {forgot.isPending ? 'Sending…' : 'Send code'}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-fg-muted">
         Remembered it?{' '}
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+        <Link to="/login" className="font-semibold text-primary hover:underline">
           Back to login
         </Link>
       </p>

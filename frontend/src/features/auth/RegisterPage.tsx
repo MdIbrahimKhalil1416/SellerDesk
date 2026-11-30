@@ -117,14 +117,14 @@ export function RegisterPage() {
           error={errors.confirmPassword}
         />
 
-        <Button type="submit" fullWidth loading={register.isPending}>
+        <Button type="submit" fullWidth size="lg" loading={register.isPending}>
           {register.isPending ? 'Creating shop…' : 'Create shop'}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-fg-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+        <Link to="/login" className="font-semibold text-primary hover:underline">
           Log in
         </Link>
       </p>

@@ -110,7 +110,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setConfirmPassword(e.target.value)}
           error={errors.confirmPassword}
         />
-        <Button type="submit" fullWidth loading={reset.isPending}>
+        <Button type="submit" fullWidth size="lg" loading={reset.isPending}>
           {reset.isPending ? 'Saving…' : 'Change password'}
         </Button>
       </form>
@@ -120,8 +120,8 @@ export function ResetPasswordPage() {
           {cooldown.secondsLeft > 0 ? `Resend code in ${cooldown.secondsLeft}s` : 'Resend code'}
         </Button>
       </div>
-      <p className="mt-3 text-center text-sm text-slate-600">
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+      <p className="mt-3 text-center text-sm text-fg-muted">
+        <Link to="/login" className="font-semibold text-primary hover:underline">
           Back to login
         </Link>
       </p>

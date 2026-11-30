@@ -75,7 +75,7 @@ export function AcceptInvitePage() {
 
   if (preview.isPending) {
     return (
-      <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500" role="status">
+      <div className="flex items-center justify-center gap-2 py-10 text-sm text-fg-muted" role="status">
         <Spinner /> Checking your invitation…
       </div>
     )
@@ -90,7 +90,7 @@ export function AcceptInvitePage() {
         <Alert tone="error" className="mb-4">
           {errorMessage(preview.error, 'Could not check the invitation.')}
         </Alert>
-        <Button fullWidth onClick={() => void preview.refetch()}>
+        <Button fullWidth size="lg" onClick={() => void preview.refetch()}>
           Try again
         </Button>
       </>
@@ -168,7 +168,7 @@ function AcceptForm({ token, invitation, loggedInAs }: { token: string; invitati
         title={`Join ${invitation.shopName}`}
         subtitle={
           <>
-            {invitation.inviterName} invited you as <span className="font-medium text-slate-900">{roleLabel(invitation.role)}</span>. Choose your name and a
+            {invitation.inviterName} invited you as <span className="font-medium text-fg">{roleLabel(invitation.role)}</span>. Choose your name and a
             password to finish. This invitation expires on {formatDate(invitation.expiresAt)}.
           </>
         }
@@ -187,7 +187,7 @@ function AcceptForm({ token, invitation, loggedInAs }: { token: string; invitati
 
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {/* Read-only, but lets password managers save the new login under the right email. */}
-        <TextField label="Email" type="email" autoComplete="username" value={invitation.email} readOnly className="[&_input]:bg-slate-50 [&_input]:text-slate-600" />
+        <TextField label="Email" type="email" autoComplete="username" value={invitation.email} readOnly className="[&_input]:bg-surface-muted [&_input]:text-fg-muted" />
         <TextField label="Your name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoFocus />
         <div>
           <PasswordField label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
@@ -200,7 +200,7 @@ function AcceptForm({ token, invitation, loggedInAs }: { token: string; invitati
           onChange={(e) => setConfirmPassword(e.target.value)}
           error={errors.confirmPassword}
         />
-        <Button type="submit" fullWidth loading={accept.isPending}>
+        <Button type="submit" fullWidth size="lg" loading={accept.isPending}>
           {accept.isPending ? 'Joining…' : 'Join shop'}
         </Button>
       </form>
@@ -215,9 +215,9 @@ function DeadLink({ title, text }: { title: string; text: string }) {
       <Alert tone="error" className="mb-5">
         {text}
       </Alert>
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-fg-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+        <Link to="/login" className="font-semibold text-primary hover:underline">
           Log in
         </Link>
       </p>

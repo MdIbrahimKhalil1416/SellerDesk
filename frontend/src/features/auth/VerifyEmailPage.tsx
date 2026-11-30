@@ -88,20 +88,20 @@ export function VerifyEmailPage() {
           className="[&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-[0.5em]"
           autoFocus
         />
-        <Button type="submit" fullWidth loading={verify.isPending} disabled={code.length !== 6}>
+        <Button type="submit" fullWidth size="lg" loading={verify.isPending} disabled={code.length !== 6}>
           {verify.isPending ? 'Verifying…' : 'Verify and continue'}
         </Button>
       </form>
 
-      <div className="mt-5 flex flex-col items-center gap-1 text-sm text-slate-600">
+      <div className="mt-5 flex flex-col items-center gap-1 text-sm text-fg-muted">
         <span>Didn&apos;t get the code? Check your spam folder.</span>
         <Button variant="ghost" onClick={onResend} loading={resend.isPending} disabled={cooldown.secondsLeft > 0}>
           {cooldown.secondsLeft > 0 ? `Resend code in ${cooldown.secondsLeft}s` : 'Resend code'}
         </Button>
       </div>
 
-      <p className="mt-4 text-center text-sm text-slate-600">
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+      <p className="mt-4 text-center text-sm text-fg-muted">
+        <Link to="/login" className="font-semibold text-primary hover:underline">
           Back to login
         </Link>
       </p>

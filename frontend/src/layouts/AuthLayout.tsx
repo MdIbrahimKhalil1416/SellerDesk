@@ -1,28 +1,26 @@
 import { Outlet } from 'react-router'
 
-/** Login, register, verify, password reset: brand panel on large screens, form card everywhere. */
+/**
+ * Login, register, verify, password reset, accept invite: one centered card on the app canvas
+ * with the product mark above it (docs/UI.md §3: no marketing hero, no gradients).
+ */
 export function AuthLayout() {
   return (
-    <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-gradient-to-br from-indigo-600 to-violet-700 p-12 text-white lg:flex">
-        <div className="text-xl font-semibold">SellerDesk</div>
-        <div>
-          <p className="text-3xl font-semibold leading-tight">Orders, stock and COD payments for your Facebook shop.</p>
-          <p className="mt-4 max-w-md text-indigo-100">
-            One place for you and your team to manage every order from Messenger to delivery.
-          </p>
-        </div>
-        <p className="text-sm text-indigo-200">Made for F-commerce sellers in Bangladesh</p>
-      </aside>
-
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-md">
-          <div className="mb-8 text-center text-xl font-semibold text-indigo-600 lg:hidden">SellerDesk</div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <main className="flex flex-1 items-start justify-center px-4 pb-10 pt-12 sm:items-center sm:pt-10">
+        <div className="w-full max-w-[420px]">
+          <div className="mb-6 flex items-center justify-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-md bg-sidebar text-sm font-semibold text-white">
+              S
+            </span>
+            <span className="text-base font-semibold tracking-tight text-fg">SellerDesk</span>
+          </div>
+          <div className="rounded-lg border border-border bg-surface p-6 shadow-xs sm:p-8">
             <Outlet />
           </div>
         </div>
       </main>
+      <footer className="pb-6 text-center text-xs text-fg-subtle">Orders, stock and COD payments for F-commerce sellers in Bangladesh</footer>
     </div>
   )
 }
