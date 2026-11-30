@@ -20,6 +20,7 @@ import { COURIER_LABELS, isActiveShipment } from '../shipments/shipmentLabels'
 import { rejectedFieldsOf, shipmentErrorMessage } from '../shipments/shipmentErrors'
 import { CancelDialog, ReturnDialog, ShipDialog } from './components/ActionDialogs'
 import { MoneyLines } from './components/MoneyLines'
+import { OrderDocumentButtons } from './components/OrderDocumentButtons'
 import { OrderStatusBadge } from './components/OrderStatusBadge'
 import { OrderTimeline } from './components/OrderTimeline'
 import { ACTION_LABELS, formatDateTime, SOURCE_LABELS } from './orderLabels'
@@ -181,6 +182,8 @@ function OrderDetail({ order }: { order: Order }) {
           </div>
         )}
       </div>
+
+      <OrderDocumentButtons orderId={order.id} />
 
       {message && (
         <Alert tone={message.tone}>

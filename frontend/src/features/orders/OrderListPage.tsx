@@ -13,6 +13,7 @@ import { cn } from '../../lib/cn'
 import { formatTaka } from '../../lib/money'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import type { OrderListParams, OrderSort, OrderStatus, OrderSummary } from '../../types/order'
+import type { DocumentType } from '../../types/document'
 import type { CourierCode } from '../../types/shipment'
 import { usePermissions } from '../auth/usePermissions'
 import { SendToCourierDialog } from '../shipments/components/ShipmentDialogs'
@@ -22,6 +23,7 @@ import { CancelDialog, ShipDialog } from './components/ActionDialogs'
 import { OrderStatusBadge } from './components/OrderStatusBadge'
 import { ACTION_LABELS, ACTION_RULES, BULK_ACTIONS, formatDateTime, SOURCE_LABELS, SOURCE_OPTIONS, STATUS_LABELS, STATUSES, type BulkAction } from './orderLabels'
 import { orderErrorMessage } from './orderErrors'
+import { documentErrorMessage, DOCUMENT_LABELS, MAX_BULK_DOCUMENTS, openPendingTab, usePrintDocuments } from './orderDocuments'
 import { useBulkStatus, useOrderList } from './queries'
 
 const PAGE_SIZE = 20
@@ -105,7 +107,8 @@ export function OrderListPage() {
   // ---- Selection for bulk actions: cleared whenever the list shown changes ---------------
   const bulkActions = BULK_ACTIONS.filter((a) => can(ACTION_RULES[a].permission))
   const canSendToCourier = can('ORDER_FULFILL')
-  const canSelect = bulkActions.length > 0 || canSendToCourier
+  // Orders can always be selected: everyone on this page has ORDER_VIEW, which is enough to
+  // print invoices and packing slips; status and courier actions follow their own permissions.
   const listKey = searchParams.toString()
   const [selected, setSelected] = useState<Map<string, OrderSummary>>(new Map())
   const [bulkResult, setBulkResult] = useState<{ response: BulkOutcome; numbers: Map<string, string>; verb: BulkVerb } | null>(null)
@@ -180,7 +183,7 @@ export function OrderListPage() {
         <Select label="Sort" hideLabel value={params.sort} onChange={(e) => setParams({ sort: e.target.value === 'createdAt,desc' ? null : e.target.value })} options={SORTS} />
       </div>
 
-      {canSelect && selected.size > 0 && (
+      {selected.size > 0 && (
         <BulkBar
           selected={[...selected.values()]}
           actions={bulkActions}
@@ -231,8 +234,8 @@ export function OrderListPage() {
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
-          <OrderTable orders={page.content} selectable={canSelect} selected={selected} onToggle={toggle} onToggleAll={toggleAll} />
-          <OrderCards orders={page.content} selectable={canSelect} selected={selected} onToggle={toggle} />
+          <OrderTable orders={page.content} selectable selected={selected} onToggle={toggle} onToggleAll={toggleAll} />
+          <OrderCards orders={page.content} selectable selected={selected} onToggle={toggle} />
           <Pagination page={page.page} totalPages={page.totalPages} loading={list.isFetching} onPage={(p) => setParams({ page: p === 0 ? null : String(p) }, false)} />
         </div>
       ) : null}
@@ -289,6 +292,8 @@ function BulkBar({ selected, actions, canSendToCourier, onClear, onFinished }: {
 }) {
   const bulk = useBulkStatus()
   const courier = useBulkSendShipments()
+  const print = usePrintDocuments()
+  const tooManyToPrint = selected.length > MAX_BULK_DOCUMENTS
   const [dialog, setDialog] = useState<BulkAction | 'COURIER' | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const numbers = useMemo(() => new Map(selected.map((o) => [o.id, o.orderNumber])), [selected])
@@ -327,15 +332,34 @@ function BulkBar({ selected, actions, canSendToCourier, onClear, onFinished }: {
   }
 
   const error = bulk.isError ? orderErrorMessage(bulk.error, 'Could not change the orders.') : null
+  const printError = print.isError
+    ? documentErrorMessage(print.error, `Could not create the ${DOCUMENT_LABELS[print.variables.type].many}.`)
+    : null
+
+  function printDocuments(type: DocumentType) {
+    if (tooManyToPrint) return
+    // Opened now, inside the click: a tab opened after the request would be blocked as a popup.
+    const tab = openPendingTab(`Preparing ${DOCUMENT_LABELS[type].many}…`)
+    print.mutate({ type, orderIds: selected.map((o) => o.id), tab })
+  }
 
   return (
     <div className="space-y-2">
       <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2">
         <span className="text-sm font-medium text-indigo-900">{selected.length} selected</span>
         <div className="flex flex-1 flex-wrap justify-end gap-2">
-          {possible.length === 0 && !(canSendToCourier && packed.length > 0) && (
-            <span className="text-sm text-indigo-800">No action fits all of these orders.</span>
-          )}
+          {(['INVOICE', 'PACKING_SLIP'] as const).map((type) => (
+            <Button
+              key={type}
+              variant="secondary"
+              loading={print.isPending && print.variables.type === type}
+              disabled={busy || print.isPending || tooManyToPrint}
+              title={tooManyToPrint ? `Print at most ${MAX_BULK_DOCUMENTS} orders at once` : `One PDF, one page per order`}
+              onClick={() => printDocuments(type)}
+            >
+              Print {DOCUMENT_LABELS[type].many}
+            </Button>
+          ))}
           {canSendToCourier && packed.length > 0 && (
             <Button
               variant="secondary"
@@ -360,6 +384,13 @@ function BulkBar({ selected, actions, canSendToCourier, onClear, onFinished }: {
         </div>
       </div>
       {error && !dialog && <Alert tone="error">{error}</Alert>}
+      {tooManyToPrint && (
+        <Alert tone="info">
+          {selected.length} orders are selected. Invoices and packing slips can be printed for at most {MAX_BULK_DOCUMENTS} orders
+          at once: unselect {selected.length - MAX_BULK_DOCUMENTS} or print in batches.
+        </Alert>
+      )}
+      {printError && <Alert tone="error">{printError}</Alert>}
 
       {dialog === 'COURIER' && (
         <SendToCourierDialog
