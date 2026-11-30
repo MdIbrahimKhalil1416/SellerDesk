@@ -4,7 +4,6 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 import { Select } from '../../components/ui/Select'
-import { Spinner } from '../../components/ui/Spinner'
 import { TextField } from '../../components/ui/TextField'
 import { fieldErrorsOf } from '../../lib/apiError'
 import { BD_PHONE_EXAMPLE, normalizeBdPhone } from '../../lib/bdPhone'
@@ -26,6 +25,10 @@ import {
   type ShopFormErrors,
   type ShopFormField,
 } from './shopForm'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { DetailSkeleton } from '../../components/ui/Skeleton'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Checkbox } from '../../components/ui/Checkbox'
 
 const EMAIL_SWITCH_LABELS: Array<{ field: (typeof EMAIL_SWITCHES)[number]; label: string; hint: string }> = [
   { field: 'settings.emailNotifications.dailySummary', label: 'Daily summary', hint: 'Every morning at 8:00: yesterday’s orders, deliveries, returns and COD outstanding.' },
@@ -42,22 +45,19 @@ const ZONE_OPTIONS = [
 export function SettingsPage() {
   const shop = useShop()
 
-  if (shop.isPending) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-slate-600" role="status">
-        <Spinner /> Loading settings…
-      </div>
-    )
-  }
+  if (shop.isPending) return <DetailSkeleton label="Loading settings" />
   if (shop.isError) {
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">Could not load the settings</h1>
-        <p className="mt-2 text-sm text-slate-600">{shopErrorMessage(shop.error)}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => void shop.refetch()}>
-          Try again
-        </Button>
-      </div>
+      <EmptyState
+        className="mx-auto max-w-md"
+        title="Could not load the settings"
+        text={shopErrorMessage(shop.error)}
+        action={
+          <Button variant="secondary" onClick={() => void shop.refetch()} loading={shop.isFetching}>
+            Try again
+          </Button>
+        }
+      />
     )
   }
   // key: fresh form state for another shop (e.g. after logging in as someone else).
@@ -141,11 +141,8 @@ function SettingsForm({ saved }: { saved: Shop }) {
   const outsidePoisha = parseTakaToPoisha(form['settings.deliveryChargeOutsideDhaka'])
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-6 pb-24 sm:pb-0">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
-        <p className="mt-1 text-sm text-slate-600">Your shop profile and the defaults used for orders and stock.</p>
-      </div>
+    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-5 pb-24 sm:pb-0">
+      <PageHeader title="Settings" description="Your shop profile and the defaults used for orders and stock." className="mb-0" />
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
 
@@ -171,7 +168,7 @@ function SettingsForm({ saved }: { saved: Shop }) {
         </div>
 
         <fieldset className="space-y-4">
-          <legend className="text-sm font-medium text-slate-700">Address (optional)</legend>
+          <legend className="text-sm font-medium text-fg">Address (optional)</legend>
           <TextField label="Street address" placeholder="House 12, Road 5" autoComplete="street-address" {...bind('address.line')} />
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField label="Area / thana (optional)" placeholder="Dhanmondi" {...bind('address.area')} />
@@ -218,9 +215,9 @@ function SettingsForm({ saved }: { saved: Shop }) {
             {...bind('settings.orderNumberPrefix')}
             hint="2 to 6 letters or digits, e.g. SD or RF24"
           />
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <p className="text-xs text-slate-500">Example</p>
-            <p className="font-mono text-base font-semibold text-slate-900" aria-live="polite">
+          <div className="rounded-lg border border-border bg-surface-muted px-3 py-2.5">
+            <p className="text-xs text-fg-muted">Example</p>
+            <p className="font-mono text-base font-semibold text-fg" aria-live="polite">
               {exampleOrderNumber(form['settings.orderNumberPrefix'])}
             </p>
           </div>
@@ -240,30 +237,26 @@ function SettingsForm({ saved }: { saved: Shop }) {
           hint="1 to 168. Orders nobody confirmed or cancelled in this time get a notification."
         />
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-slate-700">Email to the shop owner</legend>
+          <legend className="text-sm font-medium text-fg">Email to the shop owner</legend>
           {EMAIL_SWITCH_LABELS.map(({ field, label, hint }) => (
-            <label key={field} className="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
-              <input
-                type="checkbox"
-                name={field}
-                checked={form[field] === 'true'}
-                onChange={toggle(field)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span className="text-sm">
-                <span className="block font-medium text-slate-900">{label}</span>
-                <span className="text-slate-500">{hint}</span>
-              </span>
-            </label>
+            <Checkbox
+              key={field}
+              name={field}
+              checked={form[field] === 'true'}
+              onChange={toggle(field)}
+              label={<span className="font-medium">{label}</span>}
+              description={hint}
+              className="rounded-md border border-border px-3 py-2.5"
+            />
           ))}
-          <p className="text-xs text-slate-500">Sent to the owner's login email. All off by default.</p>
+          <p className="text-xs text-fg-muted">Sent to the owner's login email. All off by default.</p>
         </fieldset>
       </Section>
 
       {/* Sticky on phones so Save is always in reach; a normal row on larger screens. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 py-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2">
-          {changed && <span className="mr-auto text-sm text-amber-700">Unsaved changes</span>}
+          {changed && <span className="mr-auto text-sm text-warning">Unsaved changes</span>}
           {changed && (
             <Button
               variant="secondary"
@@ -292,10 +285,10 @@ function SettingsForm({ saved }: { saved: Shop }) {
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
       <div>
-        <h2 className="font-semibold text-slate-900">{title}</h2>
-        <p className="mt-1 text-sm text-slate-600">{description}</p>
+        <h2 className="font-semibold text-fg">{title}</h2>
+        <p className="mt-1 text-sm text-fg-muted">{description}</p>
       </div>
       {children}
     </section>

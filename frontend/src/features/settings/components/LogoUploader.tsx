@@ -75,19 +75,19 @@ export function LogoUploader({ shop }: { shop: Shop }) {
 
   return (
     <div>
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">Logo</span>
+      <span className="mb-1.5 block text-sm font-medium text-fg">Logo</span>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className={cn('relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-slate-50', shown ? 'border-slate-200' : 'border-dashed border-slate-300')}>
+        <div className={cn('relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-surface-muted', shown ? 'border-border' : 'border-dashed border-border-strong')}>
           {shown ? (
             <img src={shown} alt="Shop logo" className={cn('h-full w-full object-cover', uploading && 'opacity-60')} />
           ) : (
-            <span className="text-slate-400">
+            <span className="text-fg-subtle">
               <ImageIcon />
             </span>
           )}
           {uploading && (
-            <div className="absolute inset-x-1.5 bottom-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Logo upload">
-              <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+            <div className="absolute inset-x-1.5 bottom-1.5 h-1.5 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Logo upload">
+              <div className="h-full bg-primary-solid transition-all" style={{ width: `${progress}%` }} />
             </div>
           )}
         </div>
@@ -97,12 +97,12 @@ export function LogoUploader({ shop }: { shop: Shop }) {
               {uploading ? (progress < 100 ? `Uploading ${progress}%` : 'Processing…') : shop.logoUrl ? 'Change logo' : 'Upload logo'}
             </Button>
             {shop.logoUrl && !uploading && (
-              <Button variant="ghost" className="text-red-600 hover:bg-red-50" onClick={() => setConfirmRemove(true)} disabled={busy}>
+              <Button variant="ghost" className="text-danger hover:bg-danger-soft" onClick={() => setConfirmRemove(true)} disabled={busy}>
                 Remove
               </Button>
             )}
           </div>
-          <p className="text-xs text-slate-500">JPEG, PNG or WebP · max {MAX_IMAGE_MB} MB · square works best. Saved as soon as you upload it.</p>
+          <p className="text-xs text-fg-muted">JPEG, PNG or WebP · max {MAX_IMAGE_MB} MB · square works best. Saved as soon as you upload it.</p>
           <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void onFileChosen(e)} />
         </div>
       </div>

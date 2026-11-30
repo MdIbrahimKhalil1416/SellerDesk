@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Can } from '../../components/Can'
 import { SearchIcon, UserPlusIcon } from '../../components/icons'
@@ -17,6 +17,12 @@ import { StaffStatusBadge } from './components/StaffStatusBadge'
 import { useCancelInvitation, useResendInvitation, useStaffList } from './queries'
 import { staffErrorMessage } from './staffErrors'
 import { formatDate, roleLabel, STATUS_LABELS, timeAgo } from './staffLabels'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { TextField } from '../../components/ui/TextField'
+import { ShieldIcon } from '../../components/icons'
 
 const PAGE_SIZE = 20
 
@@ -130,17 +136,20 @@ export function StaffPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Staff</h1>
-          <p className="text-sm text-slate-500">People who can log in to your shop, and open invitations.</p>
-        </div>
-        <Can permission="STAFF_MANAGE">
-          <Button onClick={() => setInviteOpen(true)}>
-            <UserPlusIcon /> Invite staff
-          </Button>
-        </Can>
-      </div>
+      <PageHeader
+        title="Staff"
+        description={<>People who can log in to your shop, and open invitations.</>}
+        actions={
+          <>
+            <Can permission="STAFF_MANAGE">
+              <Button onClick={() => setInviteOpen(true)}>
+                <UserPlusIcon /> Invite staff
+              </Button>
+            </Can>
+          </>
+        }
+        className="mb-0"
+      />
 
       {notice && (
         <Alert tone={notice.tone}>
@@ -154,24 +163,19 @@ export function StaffPage() {
       )}
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="staff-search" className="sr-only">
-            Search staff
-          </label>
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <SearchIcon />
-          </span>
-          <input
-            id="staff-search"
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search by name or email"
-            maxLength={100}
-            className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-        </div>
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <TextField
+          id="staff-search"
+          label="Search staff"
+          hideLabel
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Search by name or email"
+          maxLength={100}
+          leading={<SearchIcon />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
         <Select
           label="Role"
           hideLabel
@@ -189,41 +193,48 @@ export function StaffPage() {
       </div>
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading staff" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{staffErrorMessage(list.error, 'Could not load staff.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={staffErrorMessage(list.error, 'Could not load staff.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : page && page.content.length === 0 ? (
         hasFilters ? (
-          <EmptyState title="Nobody matches" text="Try another search, role or status.">
-            <Button variant="secondary" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </EmptyState>
+          <EmptyState
+            icon={<ShieldIcon />}
+            title="Nobody matches"
+            text="Try another search, role or status."
+            action={
+              <>
+                <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+                </Button>
+              </>
+            }
+          />
         ) : (
-          <EmptyState title="No staff yet" text="Invite moderators, packers or an accountant so they can work with their own login.">
-            <Can permission="STAFF_MANAGE">
-              <Button onClick={() => setInviteOpen(true)}>
+          <EmptyState
+            icon={<ShieldIcon />}
+            title="No staff yet"
+            text="Invite moderators, packers or an accountant so they can work with their own login."
+            action={
+              <>
+                <Can permission="STAFF_MANAGE">
+                <Button onClick={() => setInviteOpen(true)}>
                 <UserPlusIcon /> Invite staff
-              </Button>
-            </Can>
-          </EmptyState>
+                </Button>
+                </Can>
+              </>
+            }
+          />
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
-          <p className="mb-2 text-sm text-slate-500">
+          <p className="mb-2 text-sm text-fg-muted">
             {page.totalElements} {page.totalElements === 1 ? 'person' : 'people'}
           </p>
           <StaffTable rows={page.content} actions={actions} />
           <StaffCards rows={page.content} actions={actions} />
           {!hasFilters && page.totalElements === 1 && (
-            <p className="mt-3 rounded-lg bg-indigo-50 px-3 py-2.5 text-sm text-indigo-800">
+            <p className="mt-3 rounded-lg bg-primary-soft px-3 py-2.5 text-sm text-primary">
               Only you so far. Invite moderators, packers or an accountant so each of them works with their own login.
             </p>
           )}
@@ -253,7 +264,7 @@ export function StaffPage() {
         onConfirm={confirmCancel}
         onCancel={() => setCancelRow(null)}
       >
-        The link sent to <span className="font-medium text-slate-900">{cancelRow?.email}</span> stops working. You can invite them again later.
+        The link sent to <span className="font-medium text-fg">{cancelRow?.email}</span> stops working. You can invite them again later.
       </ConfirmDialog>
     </div>
   )
@@ -269,12 +280,12 @@ function isInvitation(row: StaffRow) {
 function PersonCell({ row, currentUserId }: { row: StaffRow; currentUserId: string | undefined }) {
   return (
     <div className="min-w-0">
-      <p className="truncate font-medium text-slate-900">
+      <p className="truncate font-medium text-fg">
         {row.name ?? row.email}
-        {row.id === currentUserId && <span className="ml-1.5 text-xs font-normal text-slate-500">(you)</span>}
+        {row.id === currentUserId && <span className="ml-1.5 text-xs font-normal text-fg-muted">(you)</span>}
       </p>
-      {row.name && <p className="truncate text-xs text-slate-500">{row.email}</p>}
-      {isInvitation(row) && <p className="text-xs text-slate-500">Not joined yet</p>}
+      {row.name && <p className="truncate text-xs text-fg-muted">{row.email}</p>}
+      {isInvitation(row) && <p className="text-xs text-fg-muted">Not joined yet</p>}
     </div>
   )
 }
@@ -301,7 +312,7 @@ function RowButtons({ row, actions }: { row: StaffRow; actions: RowActions }) {
           <Button variant="secondary" className="px-3 py-1.5" loading={actions.resendingId === row.id} disabled={!!actions.resendingId} onClick={() => actions.onResend(row)}>
             Resend
           </Button>
-          <Button variant="ghost" className="px-3 py-1.5 text-red-600 hover:bg-red-50" onClick={() => actions.onCancel(row)}>
+          <Button variant="ghost" className="px-3 py-1.5 text-danger hover:bg-danger-soft" onClick={() => actions.onCancel(row)}>
             Cancel
           </Button>
         </div>
@@ -320,39 +331,39 @@ function RowButtons({ row, actions }: { row: StaffRow; actions: RowActions }) {
 /** Desktop (md and up). */
 function StaffTable({ rows, actions }: { rows: StaffRow[]; actions: RowActions }) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-hidden rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Name</th>
-            <th className="px-4 py-3 font-medium">Role</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Last login</th>
-            <th className="px-4 py-3 text-right font-medium">
+            <Th>Name</Th>
+            <Th>Role</Th>
+            <Th>Status</Th>
+            <Th>Last login</Th>
+            <Th numeric>
               <span className="sr-only">Actions</span>
-            </th>
+            </Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {rows.map((row) => (
-            <tr key={`${row.kind}-${row.id}`} className="hover:bg-slate-50">
-              <td className="max-w-xs px-4 py-3">
+            <Tr key={`${row.kind}-${row.id}`}>
+              <Td className="max-w-xs">
                 <PersonCell row={row} currentUserId={actions.currentUserId} />
-              </td>
-              <td className="px-4 py-3 text-slate-700">{roleLabel(row.role)}</td>
-              <td className="px-4 py-3">
+              </Td>
+              <Td className="text-fg">{roleLabel(row.role)}</Td>
+              <Td>
                 <StaffStatusBadge status={row.status} />
-              </td>
-              <td className="px-4 py-3 text-slate-600">
+              </Td>
+              <Td className="text-fg-muted">
                 <ActivityText row={row} />
-              </td>
-              <td className="px-4 py-3 text-right">
+              </Td>
+              <Td numeric>
                 <RowButtons row={row} actions={actions} />
-              </td>
-            </tr>
+              </Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -362,14 +373,14 @@ function StaffCards({ rows, actions }: { rows: StaffRow[]; actions: RowActions }
   return (
     <ul className="space-y-2 md:hidden">
       {rows.map((row) => (
-        <li key={`${row.kind}-${row.id}`} className="rounded-xl border border-slate-200 bg-white p-3">
+        <li key={`${row.kind}-${row.id}`} className="rounded-lg border border-border bg-surface p-3">
           <div className="flex items-start justify-between gap-2">
             <PersonCell row={row} currentUserId={actions.currentUserId} />
             <StaffStatusBadge status={row.status} />
           </div>
           <div className="mt-2 flex items-end justify-between gap-2">
-            <div className="text-sm text-slate-600">
-              <p className="font-medium text-slate-800">{roleLabel(row.role)}</p>
+            <div className="text-sm text-fg-muted">
+              <p className="font-medium text-fg">{roleLabel(row.role)}</p>
               {isInvitation(row) ? <ActivityText row={row} /> : <p className="text-xs">Last login: {timeAgo(row.lastLoginAt)}</p>}
             </div>
             <RowButtons row={row} actions={actions} />
@@ -380,31 +391,4 @@ function StaffCards({ rows, actions }: { rows: StaffRow[]; actions: RowActions }
   )
 }
 
-function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <UserPlusIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading staff">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-10 w-10 rounded-full bg-slate-200" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-1/3 rounded bg-slate-200" />
-            <div className="h-3 w-1/5 rounded bg-slate-100" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}

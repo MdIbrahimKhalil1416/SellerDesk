@@ -14,6 +14,8 @@ import { useChangeStaffStatus, usePermissionCatalog, useStaffMember, useUpdateSt
 import { staffErrorCode, staffErrorMessage } from '../staffErrors'
 import { formatDate, formatDateTime, permissionLabel, roleLabel, STAFF_ROLES } from '../staffLabels'
 import { StaffStatusBadge } from './StaffStatusBadge'
+import { Checkbox } from '../../../components/ui/Checkbox'
+import { StatusPill } from '../../../components/ui/StatusPill'
 
 interface StaffDrawerProps {
   /** userId of the member to show; null = closed. */
@@ -44,7 +46,7 @@ export function StaffDrawer({ memberId, fallbackTitle, onClose }: StaffDrawerPro
     <Drawer open={!!memberId} title={data?.name ?? fallbackTitle ?? 'Staff member'} onClose={close} locked={confirmOpen}>
       {flash && <Alert tone="success" className="mb-4">{flash}</Alert>}
       {member.isPending || catalog.isPending ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500" role="status">
+        <div className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted" role="status">
           <Spinner /> Loading…
         </div>
       ) : member.isError || catalog.isError ? (
@@ -89,8 +91,8 @@ function MemberDetails({
       <section>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-sm text-slate-600">{member.email}</p>
-            {member.phone && <p className="text-sm text-slate-600">{member.phone}</p>}
+            <p className="truncate text-sm text-fg-muted">{member.email}</p>
+            {member.phone && <p className="text-sm text-fg-muted">{member.phone}</p>}
           </div>
           <StaffStatusBadge status={member.status === 'DISABLED' ? 'DISABLED' : 'ACTIVE'} />
         </div>
@@ -125,8 +127,8 @@ function MemberDetails({
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="truncate font-medium text-slate-900">{value}</dd>
+      <dt className="text-xs text-fg-muted">{label}</dt>
+      <dd className="truncate font-medium text-fg">{value}</dd>
     </div>
   )
 }
@@ -135,14 +137,14 @@ function Info({ label, value }: { label: string; value: string }) {
 function PermissionList({ catalog, granted }: { catalog: PermissionCatalog; granted: Permission[] }) {
   return (
     <section>
-      <h3 className="text-sm font-semibold text-slate-900">Permissions</h3>
+      <h3 className="text-sm font-semibold text-fg">Permissions</h3>
       <ul className="mt-2 space-y-2">
         {catalog.permissions
           .filter((p) => granted.includes(p.code))
           .map((p) => (
             <li key={p.code} className="text-sm">
-              <span className="font-medium text-slate-800">{permissionLabel(p.code)}</span>
-              <span className="block text-xs text-slate-500">{p.description}</span>
+              <span className="font-medium text-fg">{permissionLabel(p.code)}</span>
+              <span className="block text-xs text-fg-muted">{p.description}</span>
             </li>
           ))}
       </ul>
@@ -230,13 +232,13 @@ function EditAccess({
           options={STAFF_ROLES.map((r) => ({ value: r.value, label: r.label }))}
           disabled={update.isPending}
         />
-        <p className="mt-1.5 text-xs text-slate-500">{STAFF_ROLES.find((r) => r.value === role)?.hint}</p>
+        <p className="mt-1.5 text-xs text-fg-muted">{STAFF_ROLES.find((r) => r.value === role)?.hint}</p>
       </div>
 
       <fieldset>
-        <legend className="text-sm font-semibold text-slate-900">Permissions</legend>
-        <p className="text-xs text-slate-500">Role defaults are marked. Tick extra permissions or untick ones they should not have.</p>
-        <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <legend className="text-sm font-semibold text-fg">Permissions</legend>
+        <p className="text-xs text-fg-muted">Role defaults are marked. Tick extra permissions or untick ones they should not have.</p>
+        <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
           {catalog.permissions.map((p) => {
             const checked = selected.has(p.code)
             const disabled = update.isPending || !canToggle(p.code)
@@ -244,25 +246,34 @@ function EditAccess({
             const id = `perm-${p.code}`
             return (
               <li key={p.code}>
-                <label htmlFor={id} className={cn('flex gap-3 px-3 py-2.5', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-slate-50')}>
-                  <input
-                    id={id}
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-indigo-600"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => toggle(p.code)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">
+                <Checkbox
+                  id={id}
+                  className={cn('px-3 py-2.5', !disabled && 'hover:bg-surface-muted')}
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => toggle(p.code)}
+                  label={
+                    <span className="flex flex-wrap items-center gap-2 font-medium">
                       {permissionLabel(p.code)}
-                      {isDefault && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">Role default</span>}
-                      {checked && !isDefault && <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">Extra</span>}
+                      {isDefault && (
+                        <StatusPill dot={false} className="h-[18px] text-[11px]">
+                          Role default
+                        </StatusPill>
+                      )}
+                      {checked && !isDefault && (
+                        <StatusPill tone="info" dot={false} className="h-[18px] text-[11px]">
+                          Extra
+                        </StatusPill>
+                      )}
                     </span>
-                    <span className="block text-xs text-slate-500">{p.description}</span>
-                    {!canToggle(p.code) && <span className="block text-xs text-amber-700">You cannot give this permission because you do not have it.</span>}
-                  </span>
-                </label>
+                  }
+                  description={
+                    <>
+                      {p.description}
+                      {!canToggle(p.code) && <span className="block text-warning">You cannot give this permission because you do not have it.</span>}
+                    </>
+                  }
+                />
               </li>
             )
           })}
@@ -271,8 +282,8 @@ function EditAccess({
 
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
-      <div className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-600">Saving logs this person out on all devices. They log in again with the new rights.</p>
+      <div className="flex flex-col gap-2 rounded-lg bg-surface-muted p-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-fg-muted">Saving logs this person out on all devices. They log in again with the new rights.</p>
         <div className="flex shrink-0 gap-2">
           <Button variant="secondary" onClick={reset} disabled={!dirty || update.isPending}>
             Undo
@@ -320,9 +331,9 @@ function StatusSection({
   }
 
   return (
-    <section className="border-t border-slate-200 pt-5">
-      <h3 className="text-sm font-semibold text-slate-900">{deactivating ? 'Deactivate account' : 'Reactivate account'}</h3>
-      <p className="mt-1 text-xs text-slate-500">
+    <section className="border-t border-border pt-5">
+      <h3 className="text-sm font-semibold text-fg">{deactivating ? 'Deactivate account' : 'Reactivate account'}</h3>
+      <p className="mt-1 text-xs text-fg-muted">
         {deactivating
           ? 'They are logged out right away and cannot log in until you reactivate them. Their past work stays.'
           : 'They can log in again with their old password. Role and permissions stay as they are.'}
@@ -330,7 +341,7 @@ function StatusSection({
       {error && <Alert tone="error" className="mt-3">{error}</Alert>}
       <Button
         variant="secondary"
-        className={cn('mt-3', deactivating && 'border-red-300 text-red-700 hover:bg-red-50')}
+        className={cn('mt-3', deactivating && 'border-danger-border text-danger hover:bg-danger-soft')}
         onClick={() => setDialog(true)}
       >
         {deactivating ? 'Deactivate' : 'Reactivate'}

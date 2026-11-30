@@ -99,17 +99,17 @@ export function InviteDialog({ open, onClose, onInvited }: { open: boolean; onCl
             options={STAFF_ROLES.map((r) => ({ value: r.value, label: r.label }))}
           />
           {errors.role ? (
-            <p className="mt-1.5 text-sm text-red-600">{errors.role}</p>
+            <p className="mt-1.5 text-sm text-danger">{errors.role}</p>
           ) : (
-            <p className="mt-1.5 text-xs text-slate-500">{STAFF_ROLES.find((r) => r.value === role)?.hint}</p>
+            <p className="mt-1.5 text-xs text-fg-muted">{STAFF_ROLES.find((r) => r.value === role)?.hint}</p>
           )}
         </div>
 
         {defaults.length > 0 && (
-          <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-            <p className="font-medium text-slate-700">Permissions with this role</p>
+          <div className="rounded-lg bg-surface-muted p-3 text-xs text-fg-muted">
+            <p className="font-medium text-fg">Permissions with this role</p>
             <p className="mt-1">{defaults.map(permissionLabel).join(', ')}</p>
-            <p className="mt-2 text-slate-500">You can add or remove single permissions after they join.</p>
+            <p className="mt-2 text-fg-muted">You can add or remove single permissions after they join.</p>
           </div>
         )}
 
@@ -119,7 +119,7 @@ export function InviteDialog({ open, onClose, onInvited }: { open: boolean; onCl
           </Alert>
         )}
 
-        <p className="text-xs text-slate-500">We email them a link that is valid for 7 days. They choose their own name and password.</p>
+        <p className="text-xs text-fg-muted">We email them a link that is valid for 7 days. They choose their own name and password.</p>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={close} disabled={invite.isPending}>

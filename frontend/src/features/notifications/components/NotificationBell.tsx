@@ -48,26 +48,26 @@ export function NotificationBell() {
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={count > 0 ? `Notifications, ${count >= 99 ? '99 or more' : count} unread` : 'Notifications'}
-        className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        className="relative rounded-lg p-2 text-fg-muted hover:bg-surface-sunken hover:text-fg"
       >
         <BellIcon />
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger-solid px-1 text-[11px] font-semibold text-fg-on-solid">
             {count >= 99 ? '99+' : count}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
-            <p className="text-sm font-semibold text-slate-900">Notifications</p>
+        <div className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-surface shadow-overlay">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+            <p className="text-sm font-semibold text-fg">Notifications</p>
             {count > 0 && (
               <button
                 type="button"
                 onClick={() => markAll.mutate()}
                 disabled={markAll.isPending}
-                className="rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+                className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft disabled:opacity-50"
               >
                 {markAll.isPending ? 'Marking…' : 'Mark all read'}
               </button>
@@ -75,20 +75,20 @@ export function NotificationBell() {
           </div>
           <div className="max-h-[60vh] overflow-y-auto">
             {latest.isPending ? (
-              <p className="flex items-center gap-2 px-3 py-6 text-sm text-slate-500" role="status">
+              <p className="flex items-center gap-2 px-3 py-6 text-sm text-fg-muted" role="status">
                 <Spinner /> Loading…
               </p>
             ) : latest.isError ? (
               <div className="px-3 py-4 text-sm">
-                <p className="text-red-700">{errorMessage(latest.error, 'Could not load notifications.')}</p>
-                <button type="button" onClick={() => void latest.refetch()} className="mt-1 font-medium text-indigo-600">
+                <p className="text-danger">{errorMessage(latest.error, 'Could not load notifications.')}</p>
+                <button type="button" onClick={() => void latest.refetch()} className="mt-1 font-medium text-primary">
                   Try again
                 </button>
               </div>
             ) : items.length === 0 ? (
-              <p className="px-3 py-6 text-center text-sm text-slate-500">You are all caught up.</p>
+              <p className="px-3 py-6 text-center text-sm text-fg-muted">You are all caught up.</p>
             ) : (
-              <ul className={cn('divide-y divide-slate-100', latest.isFetching && 'opacity-70')}>
+              <ul className={cn('divide-y divide-border', latest.isFetching && 'opacity-70')}>
                 {items.map((n) => (
                   <li key={n.id}>
                     <NotificationItem notification={n} compact onOpen={() => setOpen(false)} />
@@ -97,11 +97,11 @@ export function NotificationBell() {
               </ul>
             )}
           </div>
-          {markAll.isError && <p className="px-3 py-2 text-xs text-red-700">{errorMessage(markAll.error, 'Could not mark them read.')}</p>}
+          {markAll.isError && <p className="px-3 py-2 text-xs text-danger">{errorMessage(markAll.error, 'Could not mark them read.')}</p>}
           <Link
             to="/notifications"
             onClick={() => setOpen(false)}
-            className="block border-t border-slate-200 px-3 py-2.5 text-center text-sm font-semibold text-indigo-600 hover:bg-slate-50"
+            className="block border-t border-border px-3 py-2.5 text-center text-sm font-semibold text-primary hover:bg-surface-muted"
           >
             See all notifications
           </Link>

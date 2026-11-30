@@ -27,25 +27,25 @@ export function NotificationItem({ notification: n, compact, onOpen }: {
   }
 
   return (
-    <div className={cn('flex gap-3', compact ? 'px-3 py-2.5' : 'px-4 py-3 sm:px-5', !n.read && 'bg-indigo-50/40')}>
+    <div className={cn('flex gap-3', compact ? 'px-3 py-2.5' : 'px-4 py-3 sm:px-5', !n.read && 'bg-primary-soft')}>
       <span
-        className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : n.severity === 'WARNING' ? 'bg-amber-500' : 'bg-indigo-500')}
+        className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : n.severity === 'WARNING' ? 'bg-warning' : 'bg-primary-solid')}
         aria-hidden="true"
       />
       <button type="button" onClick={open} className="min-w-0 flex-1 text-left" disabled={!path && n.read}>
-        <p className={cn('text-sm text-slate-900', !n.read && 'font-semibold')}>
+        <p className={cn('text-sm text-fg', !n.read && 'font-semibold')}>
           {n.title}
           {!n.read && <span className="sr-only"> (unread)</span>}
         </p>
-        <p className={cn('text-sm text-slate-600', compact && 'line-clamp-2')}>{n.message}</p>
-        <p className="mt-0.5 text-xs text-slate-400">{timeAgo(n.createdAt)}</p>
+        <p className={cn('text-sm text-fg-muted', compact && 'line-clamp-2')}>{n.message}</p>
+        <p className="mt-0.5 text-xs text-fg-subtle">{timeAgo(n.createdAt)}</p>
       </button>
       {!compact && !n.read && (
         <button
           type="button"
           onClick={() => markRead.mutate(n.id)}
           disabled={markRead.isPending}
-          className="h-fit shrink-0 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+          className="h-fit shrink-0 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft disabled:opacity-50"
         >
           Mark read
         </button>
