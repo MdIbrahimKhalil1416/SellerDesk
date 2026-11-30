@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { cn } from '../../lib/cn'
 import { Alert } from './Alert'
 import { Button } from './Button'
@@ -52,5 +53,46 @@ export function ErrorState({ message, onRetry, retrying, className }: { message:
         )}
       </div>
     </Alert>
+  )
+}
+
+/**
+ * A detail page that could not load its record: "not found" (wrong link, or another shop's id) or
+ * an error with "Try again"; always a way back to the list.
+ */
+export function ResourceError({
+  notFound,
+  what,
+  message,
+  back,
+  onRetry,
+  retrying,
+}: {
+  notFound: boolean
+  /** e.g. "order" → "Order not found" / "Could not load the order" */
+  what: string
+  message: string
+  back: { to: string; label: string }
+  onRetry?: () => void
+  retrying?: boolean
+}) {
+  return (
+    <EmptyState
+      className="mx-auto max-w-md"
+      title={notFound ? `${what.charAt(0).toUpperCase()}${what.slice(1)} not found` : `Could not load the ${what}`}
+      text={notFound ? 'The link may be wrong, or it was removed.' : message}
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link to={back.to} className="inline-flex h-9 items-center rounded-md px-3.5 text-sm font-medium text-primary hover:bg-primary-soft">
+            {back.label}
+          </Link>
+          {!notFound && onRetry && (
+            <Button variant="secondary" onClick={onRetry} loading={retrying}>
+              Try again
+            </Button>
+          )}
+        </div>
+      }
+    />
   )
 }

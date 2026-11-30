@@ -18,7 +18,7 @@ function DialogButtons({ busy, confirmLabel, danger, onCancel }: { busy: boolean
       <Button
         type="submit"
         loading={busy}
-        className={danger ? 'bg-red-600 hover:bg-red-500 focus-visible:outline-red-600 disabled:bg-red-400' : undefined}
+        className={danger ? 'bg-danger-solid hover:bg-danger-solid focus-visible:outline-danger disabled:bg-danger-solid' : undefined}
       >
         {confirmLabel}
       </Button>
@@ -54,7 +54,7 @@ export function CancelDialog({ open, title, stockNote, busy, error, onConfirm, o
   return (
     <Modal open={open} title={title} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        {stockNote && <p className="text-sm text-slate-600">The reserved stock goes back to available.</p>}
+        {stockNote && <p className="text-sm text-fg-muted">The reserved stock goes back to available.</p>}
         {error && <Alert tone="error">{error}</Alert>}
         <TextArea
           label="Reason"
@@ -92,7 +92,7 @@ export function ShipDialog({ open, busy, error, bulkCount, onConfirm, onClose }:
   return (
     <Modal open={open} title={bulkCount ? `Mark ${bulkCount} orders shipped` : 'Mark shipped'} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">The reserved units leave the shelf (on hand goes down).</p>
+        <p className="text-sm text-fg-muted">The reserved units leave the shelf (on hand goes down).</p>
         {error && <Alert tone="error">{error}</Alert>}
         <TextField label="Courier (optional)" placeholder="Steadfast, Pathao…" maxLength={50} value={courierName} onChange={(e) => setCourierName(e.target.value)} />
         {!bulkCount && (
@@ -141,9 +141,9 @@ export function ReturnDialog({ open, items, busy, error, onConfirm, onClose }: {
         {error && <Alert tone="error">{error}</Alert>}
         <TextArea label="Reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Customer refused the parcel" error={touched ? invalid : undefined} />
         <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Back on the shelf?</legend>
-          <p className="text-xs text-slate-500">Untick damaged items: they are not added to stock again.</p>
-          <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+          <legend className="text-sm font-medium text-fg">Back on the shelf?</legend>
+          <p className="text-xs text-fg-muted">Untick damaged items: they are not added to stock again.</p>
+          <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
               <li key={item.variantId}>
                 <label className="flex items-center gap-3 px-3 py-2 text-sm">
@@ -151,11 +151,11 @@ export function ReturnDialog({ open, items, busy, error, onConfirm, onClose }: {
                     type="checkbox"
                     checked={!damaged.has(item.variantId)}
                     onChange={() => toggle(item.variantId)}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 rounded border-border-strong text-primary focus:ring-focus"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-slate-900">{item.productName}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="block truncate font-medium text-fg">{item.productName}</span>
+                    <span className="text-xs text-fg-muted">
                       {item.variantName} · {item.sku} · ×{item.quantity}
                     </span>
                   </span>

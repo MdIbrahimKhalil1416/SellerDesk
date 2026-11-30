@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { customersApi } from '../../api/customers'
-import { ArrowLeftIcon, TrashIcon } from '../../components/icons'
+import { TrashIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -29,6 +29,7 @@ import { itemRequests, MAX_DELIVERY_CHARGE, MAX_ITEMS, MAX_NOTE, newLine, parseO
 import { SOURCE_OPTIONS } from './orderLabels'
 import { orderErrorMessage } from './orderErrors'
 import { useCreateOrder } from './queries'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 /** Which delivery address: one of the customer's saved ones (its addressId) or a new one. */
 const NEW_ADDRESS = 'new'
@@ -183,21 +184,16 @@ export function OrderCreatePage() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-5xl space-y-6 pb-24 sm:pb-0">
-      <div>
-        <Link to="/orders" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
-          <ArrowLeftIcon /> Orders
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">New order</h1>
-      </div>
+    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-6xl space-y-5 pb-24 sm:pb-0">
+      <PageHeader back={{ to: '/orders', label: 'Orders' }} title="New order" className="mb-0" />
 
       {formError && <Alert tone="error">{formError}</Alert>}
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-6">
           {/* ---- Customer ---- */}
-          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-            <h2 className="font-semibold text-slate-900">Customer</h2>
+          <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+            <h2 className="font-semibold text-fg">Customer</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Phone"
@@ -219,14 +215,14 @@ export function OrderCreatePage() {
                       <Spinner /> Looking up…
                     </span>
                   ) : customer ? (
-                    <span className="text-emerald-700">
+                    <span className="text-success">
                       Existing customer · {customer.stats.totalOrders} order{customer.stats.totalOrders === 1 ? '' : 's'}
                       {customer.stats.returnedOrders > 0 && `, ${customer.stats.returnedOrders} returned`}
                     </span>
                   ) : notFound ? (
                     'New customer: saved together with the order.'
                   ) : lookup.isError ? (
-                    <span className="text-amber-700">Could not look up the phone. You can still continue.</span>
+                    <span className="text-warning">Could not look up the phone. You can still continue.</span>
                   ) : undefined
                 }
               />
@@ -245,20 +241,20 @@ export function OrderCreatePage() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-sm font-medium text-slate-700">Delivery address</h3>
+              <h3 className="text-sm font-medium text-fg">Delivery address</h3>
               {customer && customer.addresses.length > 0 && (
                 <div className="space-y-2">
                   {customer.addresses.map((a) => (
                     <AddressOption key={a.addressId} checked={addressChoice === a.addressId} onChange={() => setAddressChoice(a.addressId)}>
-                      <span className="font-medium text-slate-900">{a.label ?? a.line}</span>
-                      <span className="block text-slate-600">
+                      <span className="font-medium text-fg">{a.label ?? a.line}</span>
+                      <span className="block text-fg-muted">
                         {a.label && `${a.line}, `}
                         {[a.area, a.district].filter(Boolean).join(', ')} · {ZONE_LABELS[a.zone]}
                       </span>
                     </AddressOption>
                   ))}
                   <AddressOption checked={addressChoice === NEW_ADDRESS} onChange={() => setAddressChoice(NEW_ADDRESS)}>
-                    <span className="font-medium text-slate-900">Another address</span>
+                    <span className="font-medium text-fg">Another address</span>
                   </AddressOption>
                 </div>
               )}
@@ -273,15 +269,15 @@ export function OrderCreatePage() {
                   errors={addressErrors}
                 />
               )}
-              {errors.deliveryAddress && <p className="text-sm text-red-600">{errors.deliveryAddress}</p>}
+              {errors.deliveryAddress && <p className="text-sm text-danger">{errors.deliveryAddress}</p>}
             </div>
           </section>
 
           {/* ---- Items ---- */}
-          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
             <div>
-              <h2 className="font-semibold text-slate-900">Products</h2>
-              <p className="mt-1 text-sm text-slate-600">Stock is reserved when the order is confirmed, not now.</p>
+              <h2 className="font-semibold text-fg">Products</h2>
+              <p className="mt-1 text-sm text-fg-muted">Stock is reserved when the order is confirmed, not now.</p>
             </div>
             <ProductPicker
               addedIds={new Set(lines.map((l) => l.variantId))}
@@ -290,9 +286,9 @@ export function OrderCreatePage() {
                 clearError('items')
               }}
             />
-            {errors.items && <p className="text-sm text-red-600">{errors.items}</p>}
+            {errors.items && <p className="text-sm text-danger">{errors.items}</p>}
             {lines.length > 0 && (
-              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <ul className="divide-y divide-border rounded-lg border border-border">
                 {lines.map((line, i) => (
                   <LineRow
                     key={line.variantId}
@@ -307,7 +303,7 @@ export function OrderCreatePage() {
             )}
           </section>
 
-          <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 sm:p-5">
+          <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5">
             <Select label="Source" value={source} onChange={(e) => setSource(e.target.value as OrderSource)} options={SOURCE_OPTIONS} />
             <TextArea
               label="Note (optional)"
@@ -326,8 +322,8 @@ export function OrderCreatePage() {
 
         {/* ---- Money + preview ---- */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-            <h2 className="font-semibold text-slate-900">Payment</h2>
+          <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+            <h2 className="font-semibold text-fg">Payment</h2>
             <MoneyInput
               label="Delivery charge (৳)"
               value={chargeText}
@@ -340,7 +336,7 @@ export function OrderCreatePage() {
                 deliveryCharge === null ? (
                   `Shop default for ${ZONE_LABELS[zone].toLowerCase()}.`
                 ) : (
-                  <button type="button" className="font-medium text-indigo-600 hover:text-indigo-500" onClick={() => setDeliveryCharge(null)}>
+                  <button type="button" className="font-medium text-primary hover:text-primary" onClick={() => setDeliveryCharge(null)}>
                     Use the shop default ({formatTaka(defaultCharge)})
                   </button>
                 )
@@ -366,10 +362,10 @@ export function OrderCreatePage() {
               hint="bKash / Nagad already received. The courier collects the rest."
             />
             <MoneyLines {...preview} />
-            <p className="text-xs text-slate-500">Preview. The server calculates the totals again when you save.</p>
+            <p className="text-xs text-fg-muted">Preview. The server calculates the totals again when you save.</p>
           </section>
 
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 py-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => navigate('/orders')} disabled={create.isPending}>
                 Cancel
@@ -391,8 +387,8 @@ export function OrderCreatePage() {
 
 function AddressOption({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
   return (
-    <label className={cn('flex cursor-pointer gap-3 rounded-lg border px-3 py-2 text-sm', checked ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200')}>
-      <input type="radio" name="delivery-address" checked={checked} onChange={onChange} className="mt-0.5 h-4 w-4 text-indigo-600 focus:ring-indigo-500" />
+    <label className={cn('flex cursor-pointer gap-3 rounded-lg border px-3 py-2 text-sm', checked ? 'border-primary bg-primary-soft' : 'border-border')}>
+      <input type="radio" name="delivery-address" checked={checked} onChange={onChange} className="mt-0.5 h-4 w-4 text-primary focus:ring-focus" />
       <span className="min-w-0">{children}</span>
     </label>
   )
@@ -411,16 +407,16 @@ function LineRow({ line, index, errors, onChange, onRemove }: {
   const serverError = errors[`items[${index}].variantId`]
 
   return (
-    <li className={cn('space-y-2 px-3 py-3', serverError && 'bg-red-50')}>
+    <li className={cn('space-y-2 px-3 py-3', serverError && 'bg-danger-soft')}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-slate-900">{line.productName}</p>
-          <p className="text-xs text-slate-500">
+          <p className="truncate text-sm font-medium text-fg">{line.productName}</p>
+          <p className="text-xs text-fg-muted">
             {line.variantName} · <span className="font-mono">{line.sku}</span>
             {line.available !== undefined && ` · ${line.available} available`}
           </p>
         </div>
-        <button type="button" onClick={onRemove} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-red-600" aria-label={`Remove ${line.productName}`}>
+        <button type="button" onClick={onRemove} className="rounded-md p-1.5 text-fg-muted hover:bg-surface-sunken hover:text-danger" aria-label={`Remove ${line.productName}`}>
           <TrashIcon />
         </button>
       </div>
@@ -439,13 +435,13 @@ function LineRow({ line, index, errors, onChange, onRemove }: {
           error={errors[`items[${index}].unitPrice`]}
           hint={unitPrice !== null && unitPrice !== line.price ? `List price ${formatTaka(line.price)}` : undefined}
         />
-        <p className="pt-8 text-right text-sm font-medium tabular-nums text-slate-900">
+        <p className="pt-8 text-right text-sm font-medium tabular-nums text-fg">
           {quantity !== null && unitPrice !== null ? formatTaka(quantity * unitPrice) : '—'}
         </p>
       </div>
-      {serverError && <p className="text-sm text-red-700">{serverError}</p>}
+      {serverError && <p className="text-sm text-danger">{serverError}</p>}
       {short && (
-        <p className="text-sm text-amber-700">
+        <p className="text-sm text-warning">
           Only {line.available} available. You can take the order; it can be confirmed once stock is added.
         </p>
       )}

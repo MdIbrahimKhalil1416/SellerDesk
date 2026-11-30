@@ -22,10 +22,10 @@ export function OrderTimeline({ orderId }: { orderId: string }) {
   const timeline = useOrderTimeline(orderId)
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <h2 className="font-semibold text-slate-900">Timeline</h2>
+    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+      <h2 className="font-semibold text-fg">Timeline</h2>
       {timeline.isPending ? (
-        <p className="mt-3 flex items-center gap-2 text-sm text-slate-500" role="status">
+        <p className="mt-3 flex items-center gap-2 text-sm text-fg-muted" role="status">
           <Spinner /> Loading…
         </p>
       ) : timeline.isError ? (
@@ -38,16 +38,16 @@ export function OrderTimeline({ orderId }: { orderId: string }) {
           </div>
         </Alert>
       ) : (
-        <ol className="mt-4 space-y-4 border-l border-slate-200 pl-4">
+        <ol className="mt-4 space-y-4 border-l border-border pl-4">
           {timeline.data.map((entry, i) => (
             <li key={`${entry.at}-${i}`} className="relative">
-              <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500 ring-4 ring-white" aria-hidden="true" />
-              <p className="text-sm text-slate-900">
+              <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-solid ring-4 ring-white" aria-hidden="true" />
+              <p className="text-sm text-fg">
                 {entry.type === 'STATUS' ? (
                   entry.from ? (
                     <>
                       <span className="font-medium">{STATUS_LABELS[entry.to ?? 'PENDING']}</span>
-                      <span className="text-slate-500"> (was {STATUS_LABELS[entry.from]})</span>
+                      <span className="text-fg-muted"> (was {STATUS_LABELS[entry.from]})</span>
                     </>
                   ) : (
                     <span className="font-medium">Order created</span>
@@ -56,14 +56,14 @@ export function OrderTimeline({ orderId }: { orderId: string }) {
                   <>
                     <span className="font-medium">Edited</span>
                     {entry.fields && entry.fields.length > 0 && (
-                      <span className="text-slate-500">: {entry.fields.map((f) => FIELD_LABELS[f] ?? f).join(', ')}</span>
+                      <span className="text-fg-muted">: {entry.fields.map((f) => FIELD_LABELS[f] ?? f).join(', ')}</span>
                     )}
                   </>
                 )}
               </p>
-              {entry.summary && <p className="text-sm text-slate-600">{entry.summary}</p>}
-              {entry.note && <p className="text-sm text-slate-600">“{entry.note}”</p>}
-              <p className="text-xs text-slate-500">
+              {entry.summary && <p className="text-sm text-fg-muted">{entry.summary}</p>}
+              {entry.note && <p className="text-sm text-fg-muted">“{entry.note}”</p>}
+              <p className="text-xs text-fg-muted">
                 {formatDateTime(entry.at)} · {entry.by.name}
               </p>
             </li>

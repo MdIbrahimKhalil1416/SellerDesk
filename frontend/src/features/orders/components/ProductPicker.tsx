@@ -55,7 +55,7 @@ export function ProductPicker({ addedIds, onAdd }: { addedIds: Set<string>; onAd
         <label htmlFor="product-search" className="sr-only">
           Search products
         </label>
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-subtle">
           <SearchIcon />
         </span>
         <input
@@ -64,12 +64,12 @@ export function ProductPicker({ addedIds, onAdd }: { addedIds: Set<string>; onAd
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Search product, size/colour or SKU"
-          className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          className="block w-full rounded-lg border border-border-strong bg-surface py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-focus"
         />
       </div>
 
       {lookup.isPending ? (
-        <p className="flex items-center gap-2 py-3 text-sm text-slate-500" role="status">
+        <p className="flex items-center gap-2 py-3 text-sm text-fg-muted" role="status">
           <Spinner /> Loading products…
         </p>
       ) : lookup.isError ? (
@@ -82,19 +82,19 @@ export function ProductPicker({ addedIds, onAdd }: { addedIds: Set<string>; onAd
           </div>
         </Alert>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+        <p className="rounded-lg border border-dashed border-border-strong px-3 py-4 text-center text-sm text-fg-muted">
           {lookup.data.length === 0 ? 'No active products yet. Add products first.' : 'No product matches.'}
         </p>
       ) : (
-        <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border">
           {rows.slice(0, MAX_RESULTS).map((row) => {
             const available = stock.get(row.variantId)
             const added = addedIds.has(row.variantId)
             return (
               <li key={row.variantId} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{row.productName}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="truncate text-sm font-medium text-fg">{row.productName}</p>
+                  <p className="text-xs text-fg-muted">
                     {row.variantName} · <span className="font-mono">{row.sku}</span> · {formatTaka(row.price)}
                   </p>
                 </div>
@@ -102,7 +102,7 @@ export function ProductPicker({ addedIds, onAdd }: { addedIds: Set<string>; onAd
                   <span
                     className={cn(
                       'whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
-                      available <= 0 ? 'bg-red-50 text-red-700' : available <= 5 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700',
+                      available <= 0 ? 'bg-danger-soft text-danger' : available <= 5 ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success',
                     )}
                   >
                     {available <= 0 ? 'Out of stock' : `${available} available`}
@@ -114,7 +114,7 @@ export function ProductPicker({ addedIds, onAdd }: { addedIds: Set<string>; onAd
               </li>
             )
           })}
-          {rows.length > MAX_RESULTS && <li className="px-3 py-2 text-xs text-slate-500">{rows.length - MAX_RESULTS} more: type more to narrow the list.</li>}
+          {rows.length > MAX_RESULTS && <li className="px-3 py-2 text-xs text-fg-muted">{rows.length - MAX_RESULTS} more: type more to narrow the list.</li>}
         </ul>
       )}
     </div>

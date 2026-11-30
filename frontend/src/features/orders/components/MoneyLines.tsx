@@ -11,8 +11,8 @@ export function MoneyLines({ subtotal, discount, deliveryCharge, total, advanceP
   codAmount: number
 }) {
   const row = (label: string, value: string, strong?: boolean) => (
-    <div className={cn('flex justify-between gap-3', strong && 'font-semibold text-slate-900')}>
-      <dt className={strong ? undefined : 'text-slate-600'}>{label}</dt>
+    <div className={cn('flex justify-between gap-3', strong && 'font-semibold text-fg')}>
+      <dt className={strong ? undefined : 'text-fg-muted'}>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
   )
@@ -21,9 +21,9 @@ export function MoneyLines({ subtotal, discount, deliveryCharge, total, advanceP
       {row('Subtotal', formatTaka(subtotal))}
       {discount > 0 && row('Discount', `− ${formatTaka(discount)}`)}
       {row('Delivery', formatTaka(deliveryCharge))}
-      <div className="border-t border-slate-100 pt-1.5">{row('Total', formatTaka(total), true)}</div>
+      <div className="border-t border-border pt-1.5">{row('Total', formatTaka(total), true)}</div>
       {advancePaid > 0 && row('Advance paid', `− ${formatTaka(advancePaid)}`)}
-      <div className="rounded-lg bg-indigo-50 px-2 py-1.5 text-indigo-900">{row('Cash on delivery', formatTaka(codAmount), true)}</div>
+      <div className="rounded-lg bg-primary-soft px-2 py-1.5 text-primary">{row('Cash on delivery', formatTaka(codAmount), true)}</div>
     </dl>
   )
 }

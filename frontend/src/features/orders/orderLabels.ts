@@ -1,3 +1,4 @@
+import type { PillTone } from '../../components/ui/StatusPill'
 import type { Permission } from '../../types/auth'
 import type { OrderAction, OrderSource, OrderStatus } from '../../types/order'
 
@@ -14,14 +15,15 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 /** Pipeline order, for the status tabs. */
 export const STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
 
-export const STATUS_STYLES: Record<OrderStatus, string> = {
-  PENDING: 'bg-amber-50 text-amber-800 ring-amber-200',
-  CONFIRMED: 'bg-sky-50 text-sky-800 ring-sky-200',
-  PACKED: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
-  SHIPPED: 'bg-violet-50 text-violet-800 ring-violet-200',
-  DELIVERED: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-200',
-  RETURNED: 'bg-red-50 text-red-800 ring-red-200',
+/** Tone of each status in the shared StatusPill: waiting (warning), moving (info), done (success / neutral), back (danger). */
+export const STATUS_TONES: Record<OrderStatus, PillTone> = {
+  PENDING: 'warning',
+  CONFIRMED: 'info',
+  PACKED: 'info',
+  SHIPPED: 'info',
+  DELIVERED: 'success',
+  CANCELLED: 'neutral',
+  RETURNED: 'danger',
 }
 
 export const SOURCE_LABELS: Record<OrderSource, string> = {

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeftIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { Spinner } from '../../components/ui/Spinner'
+import { ResourceError } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { DetailSkeleton } from '../../components/ui/Skeleton'
+import { useBreadcrumb } from '../../layouts/breadcrumbStore'
 import { getApiError } from '../../lib/apiError'
 import { cn } from '../../lib/cn'
 import { formatTaka } from '../../lib/money'
@@ -31,31 +33,19 @@ import { useOrder, useOrderAction, type OrderActionInput } from './queries'
 export function OrderDetailPage() {
   const { id = '' } = useParams()
   const order = useOrder(id)
+  useBreadcrumb(order.data?.orderNumber)
 
-  if (order.isPending) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-slate-600" role="status">
-        <Spinner /> Loading order…
-      </div>
-    )
-  }
+  if (order.isPending) return <DetailSkeleton label="Loading order" />
   if (order.isError) {
-    const notFound = getApiError(order.error)?.code === 'NOT_FOUND'
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{notFound ? 'Order not found' : 'Could not load the order'}</h1>
-        <p className="mt-2 text-sm text-slate-600">{notFound ? 'The link may be wrong.' : orderErrorMessage(order.error)}</p>
-        <div className="mt-4 flex justify-center gap-2">
-          <Link to="/orders" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-            Back to orders
-          </Link>
-          {!notFound && (
-            <Button variant="secondary" onClick={() => void order.refetch()}>
-              Try again
-            </Button>
-          )}
-        </div>
-      </div>
+      <ResourceError
+        notFound={getApiError(order.error)?.code === 'NOT_FOUND'}
+        what="order"
+        message={orderErrorMessage(order.error)}
+        back={{ to: '/orders', label: 'Back to orders' }}
+        onRetry={() => void order.refetch()}
+        retrying={order.isFetching}
+      />
     )
   }
   return <OrderDetail order={order.data} />
@@ -137,23 +127,16 @@ function OrderDetail({ order }: { order: Order }) {
   const busy = action.isPending || send.isPending
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <Link to="/orders" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
-        <ArrowLeftIcon /> Orders
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tabular-nums text-slate-900">{order.orderNumber}</h1>
-            <OrderStatusBadge status={order.status} />
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            {formatDateTime(order.createdAt)} · {SOURCE_LABELS[order.source]} · by {order.createdBy.name}
-          </p>
-        </div>
-        {(orderActions.length > 0 || canSend) && (
-          <div className="flex flex-wrap gap-2">
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader
+        back={{ to: '/orders', label: 'Orders' }}
+        title={<span className="tabular-nums">{order.orderNumber}</span>}
+        meta={<OrderStatusBadge status={order.status} />}
+        description={`${formatDateTime(order.createdAt)} · ${SOURCE_LABELS[order.source]} · by ${order.createdBy.name}`}
+        className="mb-0"
+        actions={
+          (orderActions.length > 0 || canSend) && (
+          <>
             {canSend && (
               <Button
                 loading={send.isPending}
@@ -171,7 +154,7 @@ function OrderDetail({ order }: { order: Order }) {
                 key={a}
                 // With a courier at hand, marking shipped by hand is the fallback, not the main action.
                 variant={a === 'CANCEL' || (canSend && a === 'SHIP') ? 'secondary' : 'primary'}
-                className={a === 'CANCEL' ? 'text-red-700' : undefined}
+                className={a === 'CANCEL' ? 'text-danger' : undefined}
                 loading={busyAction === a}
                 disabled={busy && busyAction !== a}
                 onClick={() => onAction(a)}
@@ -179,9 +162,10 @@ function OrderDetail({ order }: { order: Order }) {
                 {ACTION_LABELS[a]}
               </Button>
             ))}
-          </div>
-        )}
-      </div>
+          </>
+          )
+        }
+      />
 
       <OrderDocumentButtons orderId={order.id} />
 
@@ -219,16 +203,16 @@ function OrderDetail({ order }: { order: Order }) {
           <CustomerSection order={order} linkToCustomer={can('CUSTOMER_VIEW')} />
           <MoneySection order={order} />
           {(order.shipping || order.note) && (
-            <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:p-5">
+            <section className="space-y-2 rounded-lg border border-border bg-surface p-4 text-sm sm:p-5">
               {order.shipping && (
-                <p className="text-slate-700">
-                  <span className="font-medium text-slate-900">Courier: </span>
+                <p className="text-fg">
+                  <span className="font-medium text-fg">Courier: </span>
                   {[order.shipping.courierName, order.shipping.trackingId].filter(Boolean).join(' · ') || '—'}
                 </p>
               )}
               {order.note && (
-                <p className="text-slate-700">
-                  <span className="font-medium text-slate-900">Note: </span>
+                <p className="text-fg">
+                  <span className="font-medium text-fg">Note: </span>
                   {order.note}
                 </p>
               )}
@@ -286,7 +270,7 @@ function OrderDetail({ order }: { order: Order }) {
         onCancel={() => setDialog(null)}
       >
         The courier delivered the parcel and collected {formatTaka(order.codAmount)}. This counts the order on the customer.
-        {dialogError && <span className="mt-2 block text-red-700">{dialogError}</span>}
+        {dialogError && <span className="mt-2 block text-danger">{dialogError}</span>}
       </ConfirmDialog>
     </div>
   )
@@ -294,38 +278,38 @@ function OrderDetail({ order }: { order: Order }) {
 
 function ItemsSection({ order, shortItems }: { order: Order; shortItems: Map<number, string> }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <h2 className="border-b border-slate-200 px-4 py-3 font-semibold text-slate-900 sm:px-5">Items</h2>
-      <ul className="divide-y divide-slate-100">
+    <section className="rounded-lg border border-border bg-surface">
+      <h2 className="border-b border-border px-4 py-3 font-semibold text-fg sm:px-5">Items</h2>
+      <ul className="divide-y divide-border">
         {order.items.map((item, i) => {
           const short = shortItems.get(i)
           const lowNow = item.available !== undefined && item.available < item.quantity
           return (
-            <li key={item.variantId} className={cn('flex gap-3 px-4 py-3 sm:px-5', short && 'bg-red-50')}>
+            <li key={item.variantId} className={cn('flex gap-3 px-4 py-3 sm:px-5', short && 'bg-danger-soft')}>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-slate-900">{item.productName}</p>
-                <p className="text-sm text-slate-500">
+                <p className="truncate font-medium text-fg">{item.productName}</p>
+                <p className="text-sm text-fg-muted">
                   {item.variantName} · <span className="font-mono text-xs">{item.sku}</span>
                 </p>
-                {short && <p className="text-sm text-red-700">{short}</p>}
+                {short && <p className="text-sm text-danger">{short}</p>}
                 {!short && lowNow && (
-                  <p className="text-sm text-amber-700">Only {item.available} available now: confirming will fail until you restock.</p>
+                  <p className="text-sm text-warning">Only {item.available} available now: confirming will fail until you restock.</p>
                 )}
-                {!short && !lowNow && item.available !== undefined && <p className="text-xs text-slate-500">{item.available} available</p>}
+                {!short && !lowNow && item.available !== undefined && <p className="text-xs text-fg-muted">{item.available} available</p>}
                 {item.returnedRestocked !== null && (
-                  <p className="text-xs text-slate-500">{item.returnedRestocked ? 'Returned to stock' : 'Not restocked (damaged)'}</p>
+                  <p className="text-xs text-fg-muted">{item.returnedRestocked ? 'Returned to stock' : 'Not restocked (damaged)'}</p>
                 )}
                 {item.returnedRestocked === null && item.returnableQuantity < item.quantity && (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-fg-muted">
                     {item.quantity - item.returnableQuantity} of {item.quantity} returned
                   </p>
                 )}
               </div>
               <div className="text-right text-sm tabular-nums">
-                <p className="text-slate-600">
+                <p className="text-fg-muted">
                   {item.quantity} × {formatTaka(item.unitPrice)}
                 </p>
-                <p className="font-medium text-slate-900">{formatTaka(item.lineTotal)}</p>
+                <p className="font-medium text-fg">{formatTaka(item.lineTotal)}</p>
               </div>
             </li>
           )
@@ -338,32 +322,32 @@ function ItemsSection({ order, shortItems }: { order: Order; shortItems: Map<num
 function CustomerSection({ order, linkToCustomer }: { order: Order; linkToCustomer: boolean }) {
   const a = order.customer.address
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm sm:p-5">
-      <h2 className="font-semibold text-slate-900">Customer</h2>
-      <p className="mt-2 font-medium text-slate-900">
+    <section className="rounded-lg border border-border bg-surface p-4 text-sm sm:p-5">
+      <h2 className="font-semibold text-fg">Customer</h2>
+      <p className="mt-2 font-medium text-fg">
         {linkToCustomer ? (
-          <Link to={`/customers/${order.customer.id}`} className="hover:text-indigo-600">
+          <Link to={`/customers/${order.customer.id}`} className="hover:text-primary">
             {order.customer.name}
           </Link>
         ) : (
           order.customer.name
         )}
       </p>
-      <a href={`tel:${order.customer.phone}`} className="tabular-nums text-slate-700 hover:text-indigo-600">
+      <a href={`tel:${order.customer.phone}`} className="tabular-nums text-fg hover:text-primary">
         {order.customer.phone}
       </a>
-      <p className="mt-2 text-slate-700">{a.line}</p>
-      <p className="text-slate-700">{[a.area, a.district].filter(Boolean).join(', ')}</p>
-      {a.note && <p className="text-slate-500">{a.note}</p>}
-      <p className="mt-1 text-xs text-slate-500">{ZONE_LABELS[a.zone]}</p>
+      <p className="mt-2 text-fg">{a.line}</p>
+      <p className="text-fg">{[a.area, a.district].filter(Boolean).join(', ')}</p>
+      {a.note && <p className="text-fg-muted">{a.note}</p>}
+      <p className="mt-1 text-xs text-fg-muted">{ZONE_LABELS[a.zone]}</p>
     </section>
   )
 }
 
 function MoneySection({ order }: { order: Order }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm sm:p-5">
-      <h2 className="font-semibold text-slate-900">Payment</h2>
+    <section className="rounded-lg border border-border bg-surface p-4 text-sm sm:p-5">
+      <h2 className="font-semibold text-fg">Payment</h2>
       <MoneyLines
         subtotal={order.subtotal}
         discount={order.discount}

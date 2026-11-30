@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Can } from '../../components/Can'
 import { OrdersIcon, PlusIcon, SearchIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
+import { Checkbox } from '../../components/ui/Checkbox'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { Tabs } from '../../components/ui/Tabs'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Pagination } from '../../components/ui/Pagination'
@@ -12,7 +17,7 @@ import { getApiError } from '../../lib/apiError'
 import { cn } from '../../lib/cn'
 import { formatTaka } from '../../lib/money'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
-import type { OrderListParams, OrderSort, OrderStatus, OrderSummary } from '../../types/order'
+import type { OrderListParams, OrderSort, OrderSummary } from '../../types/order'
 import type { DocumentType } from '../../types/document'
 import type { CourierCode } from '../../types/shipment'
 import { usePermissions } from '../auth/usePermissions'
@@ -25,6 +30,7 @@ import { ACTION_LABELS, ACTION_RULES, BULK_ACTIONS, formatDateTime, SOURCE_LABEL
 import { orderErrorMessage } from './orderErrors'
 import { documentErrorMessage, DOCUMENT_LABELS, MAX_BULK_DOCUMENTS, openPendingTab, usePrintDocuments } from './orderDocuments'
 import { useBulkStatus, useOrderList } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
 
 const PAGE_SIZE = 20
 
@@ -140,37 +146,38 @@ export function OrderListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Orders</h1>
-          {page && <p className="text-sm text-slate-500">{page.totalElements} order{page.totalElements === 1 ? '' : 's'}</p>}
-        </div>
-        <Can permission="ORDER_CREATE">
-          <Button onClick={() => navigate('/orders/new')}>
-            <PlusIcon /> New order
-          </Button>
-        </Can>
-      </div>
+      <PageHeader
+        title="Orders"
+        description={page ? `${page.totalElements} order${page.totalElements === 1 ? '' : 's'}` : undefined}
+        actions={
+          <Can permission="ORDER_CREATE">
+            <Button onClick={() => navigate('/orders/new')}>
+              <PlusIcon /> New order
+            </Button>
+          </Can>
+        }
+        className="mb-0"
+      />
 
-      <StatusTabs current={status} onChange={(s) => setParams({ status: s })} />
+      <Tabs
+        label="Order status"
+        value={status ?? 'ALL'}
+        onChange={(v) => setParams({ status: v === 'ALL' ? null : v })}
+        items={[{ value: 'ALL', label: 'All' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))]}
+      />
 
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="order-search" className="sr-only">
-            Search orders
-          </label>
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <SearchIcon />
-          </span>
-          <input
-            id="order-search"
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Order number or phone"
-            className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-        </div>
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+        <TextField
+          id="order-search"
+          label="Search orders"
+          hideLabel
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Order number or phone"
+          leading={<SearchIcon />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
         <Select
           label="Source"
           hideLabel
@@ -198,39 +205,40 @@ export function OrderListPage() {
       {bulkResult && <BulkResult result={bulkResult.response} numbers={bulkResult.numbers} verb={bulkResult.verb} onClose={() => setBulkResult(null)} />}
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading orders" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {searchError
-                ? 'Search by order number (SD-1042 or 1042) or by phone number.'
-                : orderErrorMessage(list.error, 'Could not load orders.')}
-            </span>
-            {!searchError && (
-              <Button variant="secondary" onClick={() => void list.refetch()}>
-                Try again
-              </Button>
-            )}
-          </div>
-        </Alert>
+        <ErrorState
+          message={searchError ? 'Search by order number (SD-1042 or 1042) or by phone number.' : orderErrorMessage(list.error, 'Could not load orders.')}
+          onRetry={searchError ? undefined : () => void list.refetch()}
+          retrying={list.isFetching}
+        />
       ) : page && page.content.length === 0 ? (
         hasFilters || status ? (
-          <EmptyState title="No orders match" text="Try another search, date range or tab.">
-            {hasFilters && (
-              <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            )}
-          </EmptyState>
+          <EmptyState
+            icon={<OrdersIcon />}
+            title="No orders match"
+            text="Try another search, date range or tab."
+            action={
+              hasFilters && (
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )
+            }
+          />
         ) : (
-          <EmptyState title="No orders yet" text="Orders you take from Facebook, Messenger, WhatsApp or phone appear here.">
-            <Can permission="ORDER_CREATE">
-              <Button onClick={() => navigate('/orders/new')}>
-                <PlusIcon /> New order
-              </Button>
-            </Can>
-          </EmptyState>
+          <EmptyState
+            icon={<OrdersIcon />}
+            title="No orders yet"
+            text="Orders you take from Facebook, Messenger, WhatsApp or phone appear here."
+            action={
+              <Can permission="ORDER_CREATE">
+                <Button onClick={() => navigate('/orders/new')}>
+                  <PlusIcon /> New order
+                </Button>
+              </Can>
+            }
+          />
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
@@ -239,34 +247,6 @@ export function OrderListPage() {
           <Pagination page={page.page} totalPages={page.totalPages} loading={list.isFetching} onPage={(p) => setParams({ page: p === 0 ? null : String(p) }, false)} />
         </div>
       ) : null}
-    </div>
-  )
-}
-
-function StatusTabs({ current, onChange }: { current: OrderStatus | undefined; onChange: (status: string | null) => void }) {
-  const tabs: Array<{ value: OrderStatus | null; label: string }> = [{ value: null, label: 'All' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))]
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Order status">
-      <div className="flex min-w-max gap-1 border-b border-slate-200">
-        {tabs.map((tab) => {
-          const active = (tab.value ?? undefined) === current
-          return (
-            <button
-              key={tab.label}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition',
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800',
-              )}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
     </div>
   )
 }
@@ -345,8 +325,8 @@ function BulkBar({ selected, actions, canSendToCourier, onClear, onFinished }: {
 
   return (
     <div className="space-y-2">
-      <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2">
-        <span className="text-sm font-medium text-indigo-900">{selected.length} selected</span>
+      <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-primary-border bg-primary-soft px-3 py-2">
+        <span className="text-sm font-medium text-primary">{selected.length} selected</span>
         <div className="flex flex-1 flex-wrap justify-end gap-2">
           {(['INVOICE', 'PACKING_SLIP'] as const).map((type) => (
             <Button
@@ -435,7 +415,7 @@ function BulkBar({ selected, actions, canSendToCourier, onClear, onFinished }: {
       >
         Each order is handled on its own: orders that cannot be changed are listed afterwards, the others go ahead.
         {dialog === 'CONFIRM' && ' Confirming reserves stock.'}
-        {error && <span className="mt-2 block text-red-700">{error}</span>}
+        {error && <span className="mt-2 block text-danger">{error}</span>}
       </ConfirmDialog>
 
     </div>
@@ -482,68 +462,60 @@ interface RowsProps {
   onToggle: (order: OrderSummary) => void
 }
 
-function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={onChange}
-      aria-label={label}
-      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-    />
-  )
+function RowCheckbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
+  return <Checkbox label={label} hideLabel checked={checked} onChange={onChange} />
 }
 
 function OrderTable({ orders, selectable, selected, onToggle, onToggleAll }: RowsProps & { onToggleAll: (orders: OrderSummary[]) => void }) {
   const allSelected = orders.length > 0 && orders.every((o) => selected.has(o.id))
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
             {selectable && (
-              <th className="w-10 px-4 py-3">
-                <Checkbox checked={allSelected} onChange={() => onToggleAll(orders)} label="Select all orders on this page" />
-              </th>
+              <Th className="w-10">
+                <RowCheckbox checked={allSelected} onChange={() => onToggleAll(orders)} label="Select all orders on this page" />
+              </Th>
             )}
-            <th className="px-4 py-3 font-medium">Order</th>
-            <th className="px-4 py-3 font-medium">Customer</th>
-            <th className="px-4 py-3 font-medium">Area</th>
-            <th className="px-4 py-3 text-right font-medium">Items</th>
-            <th className="px-4 py-3 text-right font-medium">COD</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <Th>Order</Th>
+            <Th>Customer</Th>
+            <Th>Area</Th>
+            <Th numeric>Items</Th>
+            <Th numeric>COD</Th>
+            <Th>Status</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {orders.map((o) => (
-            <tr key={o.id} className={cn('hover:bg-slate-50', selected.has(o.id) && 'bg-indigo-50/50')}>
+            <Tr key={o.id} selected={selected.has(o.id)}>
               {selectable && (
-                <td className="px-4 py-3">
-                  <Checkbox checked={selected.has(o.id)} onChange={() => onToggle(o)} label={`Select ${o.orderNumber}`} />
-                </td>
+                <Td>
+                  <RowCheckbox checked={selected.has(o.id)} onChange={() => onToggle(o)} label={`Select ${o.orderNumber}`} />
+                </Td>
               )}
-              <td className="whitespace-nowrap px-4 py-3">
-                <Link to={`/orders/${o.id}`} className="font-medium tabular-nums text-slate-900 hover:text-indigo-600">
+              <Td className="whitespace-nowrap">
+                <Link to={`/orders/${o.id}`} className="font-medium tabular-nums text-fg hover:text-primary">
                   {o.orderNumber}
                 </Link>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-fg-muted">
                   {formatDateTime(o.createdAt)} · {SOURCE_LABELS[o.source]}
                 </span>
-              </td>
-              <td className="px-4 py-3">
-                <span className="block truncate text-slate-900">{o.customerName}</span>
-                <span className="text-xs tabular-nums text-slate-500">{o.customerPhone}</span>
-              </td>
-              <td className="px-4 py-3 text-slate-600">{o.district ?? '—'}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-700">{o.itemCount}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-900">{formatTaka(o.codAmount)}</td>
-              <td className="px-4 py-3">
+              </Td>
+              <Td>
+                <span className="block truncate text-fg">{o.customerName}</span>
+                <span className="text-xs tabular-nums text-fg-muted">{o.customerPhone}</span>
+              </Td>
+              <Td className="text-fg-muted">{o.district ?? '—'}</Td>
+              <Td numeric className="text-fg">{o.itemCount}</Td>
+              <Td numeric className="whitespace-nowrap text-fg">{formatTaka(o.codAmount)}</Td>
+              <Td>
                 <OrderStatusBadge status={o.status} />
-              </td>
-            </tr>
+              </Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -552,53 +524,27 @@ function OrderCards({ orders, selectable, selected, onToggle }: RowsProps) {
   return (
     <ul className="space-y-2 md:hidden">
       {orders.map((o) => (
-        <li key={o.id} className={cn('flex gap-3 rounded-xl border border-slate-200 bg-white p-3', selected.has(o.id) && 'border-indigo-300 bg-indigo-50/50')}>
+        <li key={o.id} className={cn('flex gap-3 rounded-lg border border-border bg-surface p-3', selected.has(o.id) && 'border-primary-border bg-primary-soft')}>
           {selectable && (
             <div className="pt-0.5">
-              <Checkbox checked={selected.has(o.id)} onChange={() => onToggle(o)} label={`Select ${o.orderNumber}`} />
+              <RowCheckbox checked={selected.has(o.id)} onChange={() => onToggle(o)} label={`Select ${o.orderNumber}`} />
             </div>
           )}
           <Link to={`/orders/${o.id}`} className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium tabular-nums text-slate-900">{o.orderNumber}</p>
+              <p className="font-medium tabular-nums text-fg">{o.orderNumber}</p>
               <OrderStatusBadge status={o.status} />
             </div>
-            <p className="truncate text-sm text-slate-700">
+            <p className="truncate text-sm text-fg">
               {o.customerName} · <span className="tabular-nums">{o.customerPhone}</span>
             </p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-fg-muted">
               {o.district ?? '—'} · {o.itemCount} item{o.itemCount === 1 ? '' : 's'} · COD {formatTaka(o.codAmount)}
             </p>
-            <p className="text-xs text-slate-400">{formatDateTime(o.createdAt)}</p>
+            <p className="text-xs text-fg-subtle">{formatDateTime(o.createdAt)}</p>
           </Link>
         </li>
       ))}
     </ul>
-  )
-}
-
-function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <OrdersIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
-
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading orders">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/4 rounded bg-slate-200" />
-          <div className="h-3 w-1/3 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
   )
 }
