@@ -85,3 +85,8 @@ base classes and utilities.
   3. How to verify it
 - The developer is learning Spring Boot. Explain important decisions in simple terms.
 - Do not run `git commit` unless explicitly asked.
+- Never commit or push unless all of these pass locally first:
+  1. Full backend test suite: `cd backend && .\mvnw.cmd test` (all tests, not a subset).
+  2. Frontend: `cd frontend && npm run typecheck`, `npm run lint` and `npm run build`.
+  Report the result of each (pass/fail, test counts, any failures) before pushing. If any fails,
+  do not commit or push; fix it or report it.
