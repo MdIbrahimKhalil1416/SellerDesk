@@ -2,6 +2,7 @@ import { Select } from '../../../components/ui/Select'
 import { TextField } from '../../../components/ui/TextField'
 import type { DeliveryZone } from '../../../types/shop'
 import { suggestZone, ZONE_OPTIONS, type AddressErrors, type AddressForm } from '../customerForm'
+import { Checkbox } from '../../../components/ui/Checkbox'
 
 /**
  * One address. The delivery zone follows the district (Dhaka → inside) until the user picks one
@@ -37,22 +38,19 @@ export function AddressFields({ value, onChange, errors, showDefault }: {
           value={value.zone}
           onChange={(e) => onChange({ ...value, zone: e.target.value as DeliveryZone, zoneTouched: true })}
         />
-        <p className="mt-1.5 text-xs text-slate-500">
+        <p className="mt-1.5 text-xs text-fg-muted">
           {errors.zone ?? (value.zoneTouched ? 'Decides the default delivery charge.' : 'Suggested from the district. Change it if couriers treat this area differently.')}
         </p>
       </div>
       <TextField label="Label (optional)" placeholder="Home, Office" value={value.label} onChange={set('label')} error={errors.label} />
       <TextField label="Landmark (optional)" placeholder="Opposite the mosque" className="sm:col-span-2" value={value.note} onChange={set('note')} error={errors.note} />
       {showDefault && (
-        <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={value.isDefault}
-            onChange={(e) => onChange({ ...value, isDefault: e.target.checked })}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-          />
-          Use as default address (pre-filled on new orders)
-        </label>
+        <Checkbox
+          label="Use as default address (pre-filled on new orders)"
+          checked={value.isDefault}
+          onChange={(e) => onChange({ ...value, isDefault: e.target.checked })}
+          className="sm:col-span-2"
+        />
       )}
     </div>
   )

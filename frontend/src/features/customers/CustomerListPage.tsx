@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Can } from '../../components/Can'
 import { PlusIcon, SearchIcon, UsersIcon } from '../../components/icons'
-import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
@@ -12,6 +11,11 @@ import type { CustomerListParams, CustomerSort, CustomerStatusFilter, CustomerSu
 import { CustomerStatusBadge, TagChips } from './components/CustomerStatusBadge'
 import { customerErrorMessage } from './customerErrors'
 import { useCustomerList, useCustomerTags } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { TextField } from '../../components/ui/TextField'
 
 const PAGE_SIZE = 20
 
@@ -90,36 +94,34 @@ export function CustomerListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Customers</h1>
-          {page && <p className="text-sm text-slate-500">{page.totalElements} customer{page.totalElements === 1 ? '' : 's'}</p>}
-        </div>
-        <Can permission="CUSTOMER_EDIT">
-          <Button onClick={() => navigate('/customers/new')}>
-            <PlusIcon /> Add customer
-          </Button>
-        </Can>
-      </div>
+      <PageHeader
+        title="Customers"
+        description={page ? <>{page.totalElements} customer{page.totalElements === 1 ? '' : 's'}</> : undefined}
+        actions={
+          <>
+            <Can permission="CUSTOMER_EDIT">
+              <Button onClick={() => navigate('/customers/new')}>
+                <PlusIcon /> Add customer
+              </Button>
+            </Can>
+          </>
+        }
+        className="mb-0"
+      />
 
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="customer-search" className="sr-only">
-            Search customers
-          </label>
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <SearchIcon />
-          </span>
-          <input
-            id="customer-search"
-            type="search"
-            inputMode="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Name, phone or last 4 digits"
-            className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-        </div>
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <TextField
+          id="customer-search"
+          label="Search customers"
+          hideLabel
+          type="search"
+          inputMode="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Name, phone or last 4 digits"
+          leading={<SearchIcon />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
         <Select
           label="Tag"
           hideLabel
@@ -132,31 +134,38 @@ export function CustomerListPage() {
       </div>
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading customers" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{customerErrorMessage(list.error, 'Could not load customers.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={customerErrorMessage(list.error, 'Could not load customers.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : page && page.content.length === 0 ? (
         hasFilters ? (
-          <EmptyState title="No customers match" text="Try another name, phone number or filter.">
-            <Button variant="secondary" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </EmptyState>
+          <EmptyState
+            icon={<UsersIcon />}
+            title="No customers match"
+            text="Try another name, phone number or filter."
+            action={
+              <>
+                <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+                </Button>
+              </>
+            }
+          />
         ) : (
-          <EmptyState title="No customers yet" text="Customers are also added automatically when you take an order.">
-            <Can permission="CUSTOMER_EDIT">
-              <Button onClick={() => navigate('/customers/new')}>
+          <EmptyState
+            icon={<UsersIcon />}
+            title="No customers yet"
+            text="Customers are also added automatically when you take an order."
+            action={
+              <>
+                <Can permission="CUSTOMER_EDIT">
+                <Button onClick={() => navigate('/customers/new')}>
                 <PlusIcon /> Add customer
-              </Button>
-            </Can>
-          </EmptyState>
+                </Button>
+                </Can>
+              </>
+            }
+          />
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
@@ -176,44 +185,44 @@ function place(c: CustomerSummary): string {
 
 function CustomerTable({ customers }: { customers: CustomerSummary[] }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Customer</th>
-            <th className="px-4 py-3 font-medium">Phone</th>
-            <th className="px-4 py-3 font-medium">Area</th>
-            <th className="px-4 py-3 text-right font-medium">Orders</th>
-            <th className="px-4 py-3 text-right font-medium">Spent</th>
-            <th className="px-4 py-3 font-medium">Tags</th>
+            <Th>Customer</Th>
+            <Th>Phone</Th>
+            <Th>Area</Th>
+            <Th numeric>Orders</Th>
+            <Th numeric>Spent</Th>
+            <Th>Tags</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {customers.map((c) => (
-            <tr key={c.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3">
-                <Link to={`/customers/${c.id}`} className="flex items-center gap-2 font-medium text-slate-900 hover:text-indigo-600">
+            <Tr key={c.id}>
+              <Td>
+                <Link to={`/customers/${c.id}`} className="flex items-center gap-2 font-medium text-fg hover:text-primary">
                   <span className="truncate">{c.name}</span>
                   <CustomerStatusBadge status={c.status} />
                 </Link>
-              </td>
-              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
+              </Td>
+              <Td className="whitespace-nowrap text-fg">
                 {c.phone}
-                {c.altPhone && <span className="block text-xs text-slate-400">{c.altPhone}</span>}
-              </td>
-              <td className="px-4 py-3 text-slate-600">{place(c)}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                {c.altPhone && <span className="block text-xs text-fg-subtle">{c.altPhone}</span>}
+              </Td>
+              <Td className="text-fg-muted">{place(c)}</Td>
+              <Td numeric className="text-fg">
                 {c.stats.totalOrders}
-                {c.stats.returnedOrders > 0 && <span className="block text-xs text-amber-700">{c.stats.returnedOrders} returned</span>}
-              </td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-700">{formatTaka(c.stats.totalSpent)}</td>
-              <td className="px-4 py-3">
+                {c.stats.returnedOrders > 0 && <span className="block text-xs text-warning">{c.stats.returnedOrders} returned</span>}
+              </Td>
+              <Td numeric className="whitespace-nowrap text-fg">{formatTaka(c.stats.totalSpent)}</Td>
+              <Td>
                 <TagChips tags={c.tags} />
-              </td>
-            </tr>
+              </Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -223,13 +232,13 @@ function CustomerCards({ customers }: { customers: CustomerSummary[] }) {
     <ul className="space-y-2 md:hidden">
       {customers.map((c) => (
         <li key={c.id}>
-          <Link to={`/customers/${c.id}`} className="block rounded-xl border border-slate-200 bg-white p-3 active:bg-slate-50">
+          <Link to={`/customers/${c.id}`} className="block rounded-lg border border-border bg-surface p-3 active:bg-surface-muted">
             <div className="flex items-start justify-between gap-2">
-              <p className="truncate font-medium text-slate-900">{c.name}</p>
+              <p className="truncate font-medium text-fg">{c.name}</p>
               <CustomerStatusBadge status={c.status} />
             </div>
-            <p className="text-sm tabular-nums text-slate-600">{c.phone}</p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="text-sm tabular-nums text-fg-muted">{c.phone}</p>
+            <p className="mt-1 text-sm text-fg-muted">
               {place(c)} · {c.stats.totalOrders} order{c.stats.totalOrders === 1 ? '' : 's'} · {formatTaka(c.stats.totalSpent)}
             </p>
             {c.tags.length > 0 && (
@@ -244,28 +253,4 @@ function CustomerCards({ customers }: { customers: CustomerSummary[] }) {
   )
 }
 
-function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <UsersIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading customers">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/3 rounded bg-slate-200" />
-          <div className="h-3 w-1/4 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  )
-}

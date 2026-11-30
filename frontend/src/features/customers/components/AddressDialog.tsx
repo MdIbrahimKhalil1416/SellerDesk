@@ -57,7 +57,7 @@ function AddressDialogForm({ customerId, address, isFirst, onClose }: { customer
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
       <AddressFields value={form} onChange={setForm} errors={errors} showDefault={!wasDefault && !isFirst} />
-      {(wasDefault || isFirst) && <p className="text-xs text-slate-500">This is the default address for new orders.</p>}
+      {(wasDefault || isFirst) && <p className="text-xs text-fg-muted">This is the default address for new orders.</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onClose} disabled={save.isPending}>
           Cancel

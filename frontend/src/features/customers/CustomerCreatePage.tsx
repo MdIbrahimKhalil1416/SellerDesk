@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { customersApi } from '../../api/customers'
-import { ArrowLeftIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -28,6 +27,7 @@ import {
 } from './customerForm'
 import { customerErrorMessage, errorCodeOf } from './customerErrors'
 import { useCreateCustomer } from './queries'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 /** /customers/new (CUSTOMER_EDIT): profile and an optional first address. */
 export function CustomerCreatePage() {
@@ -88,13 +88,8 @@ export function CustomerCreatePage() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-6 pb-24 sm:pb-0">
-      <div>
-        <Link to="/customers" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
-          <ArrowLeftIcon /> Customers
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Add customer</h1>
-      </div>
+    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-5 pb-24 sm:pb-0">
+      <PageHeader back={{ to: '/customers', label: 'Customers' }} title="Add customer" className="mb-0" />
 
       {formError && (
         <Alert tone="error">
@@ -110,15 +105,15 @@ export function CustomerCreatePage() {
         </Alert>
       )}
 
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="font-semibold text-slate-900">Customer</h2>
+      <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+        <h2 className="font-semibold text-fg">Customer</h2>
         <ProfileFields value={profile} onChange={onProfileChange} errors={profileErrors} />
       </section>
 
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
         <div>
-          <h2 className="font-semibold text-slate-900">Address (optional)</h2>
-          <p className="mt-1 text-sm text-slate-600">Becomes the default delivery address. You can add more later.</p>
+          <h2 className="font-semibold text-fg">Address (optional)</h2>
+          <p className="mt-1 text-sm text-fg-muted">Becomes the default delivery address. You can add more later.</p>
         </div>
         <AddressFields
           value={address}
@@ -130,7 +125,7 @@ export function CustomerCreatePage() {
         />
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 py-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto flex max-w-3xl justify-end gap-2">
           <Button variant="secondary" onClick={() => navigate('/customers')} disabled={create.isPending}>
             Cancel

@@ -4,7 +4,6 @@ import { ArrowLeftIcon, PlusIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { Spinner } from '../../components/ui/Spinner'
 import { fieldErrorsOf, getApiError } from '../../lib/apiError'
 import { formatTaka } from '../../lib/money'
 import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard'
@@ -26,36 +25,26 @@ import {
 } from './customerForm'
 import { customerErrorMessage } from './customerErrors'
 import { useChangeCustomerStatus, useCustomer, useRemoveAddress, useSaveAddress, useUpdateCustomer } from './queries'
+import { DetailSkeleton } from '../../components/ui/Skeleton'
+import { ResourceError } from '../../components/ui/EmptyState'
+import { useBreadcrumb } from '../../layouts/breadcrumbStore'
 
 /** /customers/:id. Read-only without CUSTOMER_EDIT. */
 export function CustomerDetailPage() {
   const { id = '' } = useParams()
   const customer = useCustomer(id)
 
-  if (customer.isPending) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-slate-600" role="status">
-        <Spinner /> Loading customer…
-      </div>
-    )
-  }
+  if (customer.isPending) return <DetailSkeleton label="Loading customer" />
   if (customer.isError) {
-    const notFound = getApiError(customer.error)?.code === 'NOT_FOUND'
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{notFound ? 'Customer not found' : 'Could not load the customer'}</h1>
-        <p className="mt-2 text-sm text-slate-600">{notFound ? 'The link may be wrong.' : customerErrorMessage(customer.error)}</p>
-        <div className="mt-4 flex justify-center gap-2">
-          <Link to="/customers" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-            Back to customers
-          </Link>
-          {!notFound && (
-            <Button variant="secondary" onClick={() => void customer.refetch()}>
-              Try again
-            </Button>
-          )}
-        </div>
-      </div>
+      <ResourceError
+        notFound={getApiError(customer.error)?.code === 'NOT_FOUND'}
+        what="customer"
+        message={customerErrorMessage(customer.error)}
+        back={{ to: '/customers', label: 'Back to customers' }}
+        onRetry={() => void customer.refetch()}
+        retrying={customer.isFetching}
+      />
     )
   }
   return <CustomerDetail key={customer.data.id} customer={customer.data} />
@@ -66,11 +55,12 @@ function CustomerDetail({ customer }: { customer: Customer }) {
   const canEdit = can('CUSTOMER_EDIT')
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  useBreadcrumb(customer.name)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <Link to="/customers" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
-        <ArrowLeftIcon /> Customers
+    <div className="mx-auto max-w-4xl space-y-5">
+      <Link to="/customers" className="inline-flex items-center gap-1 text-[13px] font-medium text-fg-muted hover:text-fg">
+        <ArrowLeftIcon size={14} /> Customers
       </Link>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
@@ -124,21 +114,21 @@ function ProfileView({ customer, canEdit, onEdit, onMessage }: {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold text-slate-900">{customer.name}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-tight text-fg">{customer.name}</h1>
             <CustomerStatusBadge status={customer.status} />
           </div>
-          <p className="mt-1 text-sm tabular-nums text-slate-700">
-            <a href={`tel:${customer.phone}`} className="hover:text-indigo-600">
+          <p className="mt-1 text-sm tabular-nums text-fg">
+            <a href={`tel:${customer.phone}`} className="hover:text-primary">
               {customer.phone}
             </a>
             {customer.altPhone && (
               <>
                 {' · '}
-                <a href={`tel:${customer.altPhone}`} className="text-slate-500 hover:text-indigo-600">
+                <a href={`tel:${customer.altPhone}`} className="text-fg-muted hover:text-primary">
                   {customer.altPhone}
                 </a>
               </>
@@ -158,7 +148,7 @@ function ProfileView({ customer, canEdit, onEdit, onMessage }: {
                 Restore
               </Button>
             ) : (
-              <Button variant="ghost" className="text-red-600 hover:bg-red-50" onClick={() => setConfirmArchive(true)}>
+              <Button variant="ghost" className="text-danger hover:bg-danger-soft" onClick={() => setConfirmArchive(true)}>
                 Archive
               </Button>
             )}
@@ -167,18 +157,18 @@ function ProfileView({ customer, canEdit, onEdit, onMessage }: {
       </div>
 
       {(customer.note || customer.facebookProfileUrl) && (
-        <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
+        <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
           {customer.note && (
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Note</dt>
-              <dd className="whitespace-pre-line text-slate-700">{customer.note}</dd>
+              <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">Note</dt>
+              <dd className="whitespace-pre-line text-fg">{customer.note}</dd>
             </div>
           )}
           {customer.facebookProfileUrl && (
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Facebook</dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">Facebook</dt>
               <dd>
-                <a href={customer.facebookProfileUrl} target="_blank" rel="noopener noreferrer" className="break-all text-indigo-600 hover:text-indigo-500">
+                <a href={customer.facebookProfileUrl} target="_blank" rel="noopener noreferrer" className="break-all text-primary hover:text-primary">
                   {customer.facebookProfileUrl}
                 </a>
               </dd>
@@ -241,8 +231,8 @@ function ProfileEditForm({ customer, onDone }: { customer: Customer; onDone: (me
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <h2 className="font-semibold text-slate-900">Edit customer</h2>
+    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+      <h2 className="font-semibold text-fg">Edit customer</h2>
       {formError && <Alert tone="error">{formError}</Alert>}
       <ProfileFields
         value={form}
@@ -274,7 +264,7 @@ function StatsTiles({ customer }: { customer: Customer }) {
   const last = s.lastOrderAt ? new Date(s.lastOrderAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
   return (
     <section>
-      <h2 className="mb-3 font-semibold text-slate-900">Orders</h2>
+      <h2 className="mb-3 font-semibold text-fg">Orders</h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <Tile label="Total" value={String(s.totalOrders)} />
         <Tile label="Delivered" value={String(s.deliveredOrders)} />
@@ -295,10 +285,10 @@ function StatsTiles({ customer }: { customer: Customer }) {
 
 function Tile({ label, value, hint, warn }: { label: string; value: string; hint?: string; warn?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className={warn ? 'mt-1 text-lg font-semibold tabular-nums text-amber-700' : 'mt-1 text-lg font-semibold tabular-nums text-slate-900'}>{value}</dd>
-      {hint && <p className="text-xs text-slate-400">{hint}</p>}
+    <div className="rounded-lg border border-border bg-surface p-3">
+      <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dd className={warn ? 'mt-1 text-lg font-semibold tabular-nums text-warning' : 'mt-1 text-lg font-semibold tabular-nums text-fg'}>{value}</dd>
+      {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
     </div>
   )
 }
@@ -333,8 +323,8 @@ function AddressesSection({ customer, canEdit }: { customer: Customer; canEdit: 
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">
-          Addresses <span className="text-sm font-normal text-slate-500">({customer.addresses.length} of {MAX_ADDRESSES})</span>
+        <h2 className="font-semibold text-fg">
+          Addresses <span className="text-sm font-normal text-fg-muted">({customer.addresses.length} of {MAX_ADDRESSES})</span>
         </h2>
         {canEdit && (
           <Button variant="secondary" onClick={() => setDialog({})} disabled={full} title={full ? 'Remove an address first' : undefined}>
@@ -345,21 +335,21 @@ function AddressesSection({ customer, canEdit }: { customer: Customer; canEdit: 
       {error && <Alert tone="error" className="mb-3">{error}</Alert>}
 
       {customer.addresses.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
+        <p className="rounded-lg border border-dashed border-border-strong bg-surface px-4 py-8 text-center text-sm text-fg-muted">
           No address yet.{canEdit ? ' Add one to pre-fill new orders.' : ''}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {customer.addresses.map((a) => (
-            <li key={a.addressId} className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+            <li key={a.addressId} className="rounded-lg border border-border bg-surface p-4 text-sm">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-medium text-slate-900">{a.label ?? 'Address'}</p>
-                {a.isDefault && <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">Default</span>}
+                <p className="font-medium text-fg">{a.label ?? 'Address'}</p>
+                {a.isDefault && <span className="rounded-full bg-primary-solid px-2 py-0.5 text-xs font-semibold text-fg-on-solid">Default</span>}
               </div>
-              <p className="mt-1 text-slate-700">{a.line}</p>
-              <p className="text-slate-600">{[a.area, a.district].filter(Boolean).join(', ')}</p>
-              <p className="text-xs text-slate-500">{ZONE_LABELS[a.zone]}</p>
-              {a.note && <p className="mt-1 text-xs text-slate-500">Landmark: {a.note}</p>}
+              <p className="mt-1 text-fg">{a.line}</p>
+              <p className="text-fg-muted">{[a.area, a.district].filter(Boolean).join(', ')}</p>
+              <p className="text-xs text-fg-muted">{ZONE_LABELS[a.zone]}</p>
+              {a.note && <p className="mt-1 text-xs text-fg-muted">Landmark: {a.note}</p>}
               {canEdit && (
                 <div className="mt-3 flex flex-wrap gap-1">
                   <Button variant="ghost" className="px-2 py-1.5" onClick={() => setDialog({ address: a })}>
@@ -370,7 +360,7 @@ function AddressesSection({ customer, canEdit }: { customer: Customer; canEdit: 
                       Make default
                     </Button>
                   )}
-                  <Button variant="ghost" className="px-2 py-1.5 text-red-600 hover:bg-red-50" onClick={() => setToRemove(a)}>
+                  <Button variant="ghost" className="px-2 py-1.5 text-danger hover:bg-danger-soft" onClick={() => setToRemove(a)}>
                     Remove
                   </Button>
                 </div>
