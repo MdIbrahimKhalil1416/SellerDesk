@@ -16,7 +16,7 @@ function DialogButtons({ busy, confirmLabel, danger, onCancel }: { busy: boolean
       <Button
         type="submit"
         loading={busy}
-        className={danger ? 'bg-red-600 hover:bg-red-500 focus-visible:outline-red-600 disabled:bg-red-400' : undefined}
+        className={danger ? 'bg-danger-solid hover:bg-danger-solid focus-visible:outline-danger disabled:bg-danger-solid' : undefined}
       >
         {confirmLabel}
       </Button>
@@ -56,11 +56,11 @@ export function SendToCourierDialog({ open, busy, error, errorDetails, bulkCount
   return (
     <Modal open={open} title={bulkCount ? `Send ${bulkCount} orders to a courier` : 'Send to courier'} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-fg-muted">
           The order stays packed until the rider picks up the parcel; then it is marked shipped and the stock leaves the shelf.
         </p>
         {!!skipped && (
-          <p className="text-sm text-amber-700">
+          <p className="text-sm text-warning">
             {skipped} selected order{skipped === 1 ? ' is' : 's are'} not packed and will be left out.
           </p>
         )}
@@ -89,7 +89,7 @@ export function SendToCourierDialog({ open, busy, error, errorDetails, bulkCount
           />
         )}
         {busy && progress && progress.total > BULK_BATCH_SIZE && (
-          <p className="text-sm text-slate-600" role="status">
+          <p className="text-sm text-fg-muted" role="status">
             Sent {progress.done} of {progress.total}…
           </p>
         )}
@@ -121,7 +121,7 @@ export function CancelShipmentDialog({ open, busy, error, onConfirm, onClose }: 
   return (
     <Modal open={open} title="Cancel the courier booking?" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">The order stays packed and can be sent again.</p>
+        <p className="text-sm text-fg-muted">The order stays packed and can be sent again.</p>
         {error && <Alert tone="error">{error}</Alert>}
         <TextArea
           label="Reason"

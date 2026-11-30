@@ -1,10 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
-import { OrdersIcon } from '../../components/icons'
-import { Alert } from '../../components/ui/Alert'
-import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
-import { cn } from '../../lib/cn'
 import { formatTaka } from '../../lib/money'
 import type { ReturnListParams, ReturnStatus, ReturnSummary } from '../../types/return'
 import { formatDateTime } from '../orders/orderLabels'
@@ -12,6 +8,12 @@ import { ReturnStatusBadge } from './components/ReturnStatusBadge'
 import { useReturnList } from './queries'
 import { RETURN_KIND_LABELS, RETURN_REASON_LABELS, RETURN_REASON_OPTIONS, RETURN_REASONS, RETURN_STATUS_LABELS, RETURN_STATUSES } from './returnLabels'
 import { returnErrorMessage } from './returnErrors'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { Tabs } from '../../components/ui/Tabs'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ReturnIcon } from '../../components/icons'
 
 const PAGE_SIZE = 20
 
@@ -53,41 +55,37 @@ export function ReturnListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Returns</h1>
-          {page && (
-            <p className="text-sm text-slate-500">
-              {page.totalElements} return{page.totalElements === 1 ? '' : 's'}
-            </p>
-          )}
-        </div>
-        <div className="w-full sm:w-56">
+      <PageHeader
+        title="Returns"
+        description={page ? `${page.totalElements} return${page.totalElements === 1 ? '' : 's'}` : undefined}
+        actions={
           <Select
             label="Reason"
+            hideLabel
             value={reason ?? ''}
             onChange={(e) => setParams({ reason: e.target.value })}
             options={[{ value: '', label: 'All reasons' }, ...RETURN_REASON_OPTIONS]}
+            className="w-full sm:w-56"
           />
-        </div>
-      </div>
+        }
+        className="mb-0"
+      />
 
-      <StatusTabs current={status} onChange={(s) => setParams({ status: s })} />
-      {hint && <p className="text-sm text-slate-600">{hint}</p>}
+      <Tabs
+        label="Return status"
+        value={status ?? 'ALL'}
+        onChange={(v) => setParams({ status: v === 'ALL' ? null : v })}
+        items={[{ value: 'ALL', label: 'All' }, ...RETURN_STATUSES.map((s) => ({ value: s, label: RETURN_STATUS_LABELS[s] }))]}
+      />
+      {hint && <p className="text-sm text-fg-muted">{hint}</p>}
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading returns" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{returnErrorMessage(list.error, 'Could not load returns.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={returnErrorMessage(list.error, 'Could not load returns.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : !page ? null : page.content.length === 0 ? (
         <EmptyState
+          icon={<ReturnIcon />}
           title={filtered ? 'No returns match' : 'No returns yet'}
           text={
             filtered
@@ -106,78 +104,48 @@ export function ReturnListPage() {
   )
 }
 
-function StatusTabs({ current, onChange }: { current: ReturnStatus | undefined; onChange: (status: string | null) => void }) {
-  const tabs: Array<{ value: ReturnStatus | null; label: string }> = [
-    { value: null, label: 'All' },
-    ...RETURN_STATUSES.map((s) => ({ value: s, label: RETURN_STATUS_LABELS[s] })),
-  ]
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Return status">
-      <div className="flex min-w-max gap-1 border-b border-slate-200">
-        {tabs.map((tab) => {
-          const active = (tab.value ?? undefined) === current
-          return (
-            <button
-              key={tab.label}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition',
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800',
-              )}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
 function ReturnTable({ returns }: { returns: ReturnSummary[] }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Order</th>
-            <th className="px-4 py-3 font-medium">Customer</th>
-            <th className="px-4 py-3 font-medium">Reason</th>
-            <th className="px-4 py-3 text-right font-medium">Units</th>
-            <th className="px-4 py-3 text-right font-medium">Loss</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Created</th>
+            <Th>Order</Th>
+            <Th>Customer</Th>
+            <Th>Reason</Th>
+            <Th numeric>Units</Th>
+            <Th numeric>Loss</Th>
+            <Th>Status</Th>
+            <Th>Created</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {returns.map((r) => (
-            <tr key={r.id} className="hover:bg-slate-50">
-              <td className="whitespace-nowrap px-4 py-3">
-                <Link to={`/returns/${r.id}`} className="font-medium tabular-nums text-slate-900 hover:text-indigo-600">
+            <Tr key={r.id}>
+              <Td className="whitespace-nowrap">
+                <Link to={`/returns/${r.id}`} className="font-medium tabular-nums text-fg hover:text-primary">
                   {r.orderNumber}
                 </Link>
-                <span className="block text-xs text-slate-500">{RETURN_KIND_LABELS[r.kind]}</span>
-              </td>
-              <td className="px-4 py-3">
-                <span className="block text-slate-900">{r.customerName}</span>
-                <span className="text-xs tabular-nums text-slate-500">{r.customerPhone}</span>
-              </td>
-              <td className="px-4 py-3 text-slate-700">{RETURN_REASON_LABELS[r.reason]}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-900">{r.units}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-700">
+                <span className="block text-xs text-fg-muted">{RETURN_KIND_LABELS[r.kind]}</span>
+              </Td>
+              <Td>
+                <span className="block text-fg">{r.customerName}</span>
+                <span className="text-xs tabular-nums text-fg-muted">{r.customerPhone}</span>
+              </Td>
+              <Td className="text-fg">{RETURN_REASON_LABELS[r.reason]}</Td>
+              <Td numeric className="text-fg">{r.units}</Td>
+              <Td numeric className="whitespace-nowrap text-fg">
                 {r.returnShippingLoss === null ? '—' : formatTaka(r.returnShippingLoss)}
-              </td>
-              <td className="px-4 py-3">
+              </Td>
+              <Td>
                 <ReturnStatusBadge status={r.status} />
-              </td>
-              <td className="whitespace-nowrap px-4 py-3 text-slate-500">{formatDateTime(r.createdAt)}</td>
-            </tr>
+              </Td>
+              <Td className="whitespace-nowrap text-fg-muted">{formatDateTime(r.createdAt)}</Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -187,15 +155,15 @@ function ReturnCards({ returns }: { returns: ReturnSummary[] }) {
     <ul className="space-y-2 md:hidden">
       {returns.map((r) => (
         <li key={r.id}>
-          <Link to={`/returns/${r.id}`} className="block rounded-xl border border-slate-200 bg-white p-3">
+          <Link to={`/returns/${r.id}`} className="block rounded-lg border border-border bg-surface p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium tabular-nums text-slate-900">{r.orderNumber}</p>
+              <p className="font-medium tabular-nums text-fg">{r.orderNumber}</p>
               <ReturnStatusBadge status={r.status} />
             </div>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-fg">
               {r.customerName} · {RETURN_REASON_LABELS[r.reason]}
             </p>
-            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-fg-muted">
               <span>
                 {r.units} unit{r.units === 1 ? '' : 's'} · {RETURN_KIND_LABELS[r.kind]}
               </span>
@@ -208,27 +176,4 @@ function ReturnCards({ returns }: { returns: ReturnSummary[] }) {
   )
 }
 
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <OrdersIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading returns">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/4 rounded bg-slate-200" />
-          <div className="h-3 w-1/3 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  )
-}

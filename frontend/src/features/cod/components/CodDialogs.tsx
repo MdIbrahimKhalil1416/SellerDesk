@@ -20,7 +20,7 @@ function DialogButtons({ busy, confirmLabel, danger, onCancel }: { busy: boolean
       <Button
         type="submit"
         loading={busy}
-        className={danger ? 'bg-red-600 hover:bg-red-500 focus-visible:outline-red-600 disabled:bg-red-400' : undefined}
+        className={danger ? 'bg-danger-solid hover:bg-danger-solid focus-visible:outline-danger disabled:bg-danger-solid' : undefined}
       >
         {confirmLabel}
       </Button>
@@ -67,7 +67,7 @@ export function CreateSettlementDialog({ open, count, expected, busy, error, err
   return (
     <Modal open={open} title="Create settlement" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-fg-muted">
           {count} shipment{count === 1 ? '' : 's'} · the courier should pay <span className="font-semibold tabular-nums">{formatTaka(expected)}</span>.
           Each shipment can be in only one settlement.
         </p>
@@ -136,16 +136,16 @@ export function RecordPaymentDialog({ open, expected, received, busy, error, onC
     <Modal open={open} title="Record payment" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
         <ErrorBox error={error} />
-        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-slate-50 p-3 text-sm">
-          <dt className="text-slate-600">Expected</dt>
-          <dd className="text-right tabular-nums text-slate-900">{formatTaka(expected)}</dd>
-          <dt className="text-slate-600">Received so far</dt>
-          <dd className="text-right tabular-nums text-slate-900">{formatTaka(received)}</dd>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-surface-muted p-3 text-sm">
+          <dt className="text-fg-muted">Expected</dt>
+          <dd className="text-right tabular-nums text-fg">{formatTaka(expected)}</dd>
+          <dt className="text-fg-muted">Received so far</dt>
+          <dd className="text-right tabular-nums text-fg">{formatTaka(received)}</dd>
           {after !== null && (
             <>
-              <dt className="text-slate-600">After this payment</dt>
-              <dd className="text-right tabular-nums font-medium text-slate-900">{formatTaka(after)}</dd>
-              <dt className="text-slate-600">Difference</dt>
+              <dt className="text-fg-muted">After this payment</dt>
+              <dd className="text-right tabular-nums font-medium text-fg">{formatTaka(after)}</dd>
+              <dt className="text-fg-muted">Difference</dt>
               <dd className="text-right">
                 <DifferenceAmount difference={after - expected} />
               </dd>
@@ -190,7 +190,7 @@ export function ReasonDialog({ open, title, intro, label, placeholder, confirmLa
   return (
     <Modal open={open} title={title} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">{intro}</p>
+        <p className="text-sm text-fg-muted">{intro}</p>
         <ErrorBox error={error} />
         <TextArea label={label} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={placeholder} error={touched ? invalid : undefined} />
         <DialogButtons busy={busy} confirmLabel={confirmLabel} danger={danger} onCancel={onClose} />

@@ -1,13 +1,14 @@
 import { cn } from '../../../lib/cn'
 import { formatSignedTaka } from '../../../lib/money'
 import type { SettlementStatus } from '../../../types/cod'
-import { DIFFERENCE_STYLES, differenceTone, SETTLEMENT_STATUS_LABELS, SETTLEMENT_STATUS_STYLES } from '../codLabels'
+import { DIFFERENCE_STYLES, differenceTone, SETTLEMENT_STATUS_LABELS, SETTLEMENT_STATUS_TONES } from '../codLabels'
+import { StatusPill } from '../../../components/ui/StatusPill'
 
 export function SettlementStatusBadge({ status, className }: { status: SettlementStatus; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1', SETTLEMENT_STATUS_STYLES[status], className)}>
+    <StatusPill tone={SETTLEMENT_STATUS_TONES[status]} className={className}>
       {SETTLEMENT_STATUS_LABELS[status]}
-    </span>
+    </StatusPill>
   )
 }
 

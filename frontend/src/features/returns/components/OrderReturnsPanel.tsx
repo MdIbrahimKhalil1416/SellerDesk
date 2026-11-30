@@ -48,9 +48,9 @@ export function OrderReturnsPanel({ order, hasActiveShipment }: { order: Order; 
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">Returns</h2>
+        <h2 className="font-semibold text-fg">Returns</h2>
         {canCreate && (
           <Button
             variant="secondary"
@@ -65,12 +65,12 @@ export function OrderReturnsPanel({ order, hasActiveShipment }: { order: Order; 
       </div>
 
       {order.status === 'SHIPPED' && hasActiveShipment && can('RETURN_MANAGE') && (
-        <p className="mt-2 text-sm text-slate-500">The parcel is with the courier. If it comes back, the return is created automatically.</p>
+        <p className="mt-2 text-sm text-fg-muted">The parcel is with the courier. If it comes back, the return is created automatically.</p>
       )}
 
       {canView &&
         (returns.isPending ? (
-          <p className="mt-3 flex items-center gap-2 text-sm text-slate-500" role="status">
+          <p className="mt-3 flex items-center gap-2 text-sm text-fg-muted" role="status">
             <Spinner /> Loading…
           </p>
         ) : returns.isError ? (
@@ -83,20 +83,20 @@ export function OrderReturnsPanel({ order, hasActiveShipment }: { order: Order; 
             </div>
           </Alert>
         ) : list.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No returns for this order.</p>
+          <p className="mt-2 text-sm text-fg-muted">No returns for this order.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          <ul className="mt-3 divide-y divide-border text-sm">
             {list.map((r) => (
               <li key={r.id} className="py-2">
-                <Link to={`/returns/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 hover:text-indigo-600">
+                <Link to={`/returns/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 hover:text-primary">
                   <span className="flex flex-wrap items-center gap-2">
                     <ReturnStatusBadge status={r.status} />
-                    <span className="text-slate-900">
+                    <span className="text-fg">
                       {r.units} unit{r.units === 1 ? '' : 's'} · {RETURN_REASON_LABELS[r.reason]}
                     </span>
-                    <span className="text-xs text-slate-500">{RETURN_KIND_LABELS[r.kind]}</span>
+                    <span className="text-xs text-fg-muted">{RETURN_KIND_LABELS[r.kind]}</span>
                   </span>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-fg-muted">
                     {r.returnShippingLoss !== null && `${formatTaka(r.returnShippingLoss)} loss · `}
                     {formatDateTime(r.createdAt)}
                   </span>

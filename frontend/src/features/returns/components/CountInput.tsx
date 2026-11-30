@@ -17,8 +17,8 @@ export function CountInput({ label, invalid, className, ...rest }: { label: stri
       aria-label={label}
       aria-invalid={invalid ? true : undefined}
       className={cn(
-        'block w-16 rounded-lg border bg-white px-2 py-1.5 text-right text-sm tabular-nums text-slate-900 shadow-sm outline-none transition focus:ring-2',
-        invalid ? 'border-red-400 focus:border-red-500 focus:ring-red-100' : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-100',
+        'block w-16 rounded-lg border bg-surface px-2 py-1.5 text-right text-sm tabular-nums text-fg shadow-xs outline-none transition focus:ring-2',
+        invalid ? 'border-danger-border focus:border-danger focus:ring-danger' : 'border-border-strong focus:border-primary focus:ring-focus',
         className,
       )}
       {...rest}

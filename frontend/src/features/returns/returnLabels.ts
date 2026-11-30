@@ -1,4 +1,5 @@
 import type { ReturnKind, ReturnReason, ReturnSource, ReturnStatus } from '../../types/return'
+import type { PillTone } from '../../components/ui/StatusPill'
 
 export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
   EXPECTED: 'Expected',
@@ -9,10 +10,11 @@ export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
 /** Work order: waiting for the parcel, then checked, then done. For the status tabs. */
 export const RETURN_STATUSES: ReturnStatus[] = ['EXPECTED', 'RECEIVED', 'CLOSED']
 
-export const RETURN_STATUS_STYLES: Record<ReturnStatus, string> = {
-  EXPECTED: 'bg-amber-50 text-amber-800 ring-amber-200',
-  RECEIVED: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
-  CLOSED: 'bg-slate-100 text-slate-600 ring-slate-200',
+/** Tone in the shared StatusPill: waiting for the parcel (warning), checked (info), done (neutral). */
+export const RETURN_STATUS_TONES: Record<ReturnStatus, PillTone> = {
+  EXPECTED: 'warning',
+  RECEIVED: 'info',
+  CLOSED: 'neutral',
 }
 
 export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {

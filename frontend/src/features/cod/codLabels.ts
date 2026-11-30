@@ -1,4 +1,5 @@
 import type { CodOutcome, PaymentMethod, SettlementStatus } from '../../types/cod'
+import type { PillTone } from '../../components/ui/StatusPill'
 
 export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = {
   PENDING: 'Waiting for payment',
@@ -11,12 +12,13 @@ export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = {
 /** Open first, then done; for the status tabs. */
 export const SETTLEMENT_STATUSES: SettlementStatus[] = ['PENDING', 'PARTIAL', 'DISPUTED', 'SETTLED', 'VOID']
 
-export const SETTLEMENT_STATUS_STYLES: Record<SettlementStatus, string> = {
-  PENDING: 'bg-amber-50 text-amber-800 ring-amber-200',
-  PARTIAL: 'bg-orange-50 text-orange-800 ring-orange-200',
-  SETTLED: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  DISPUTED: 'bg-red-50 text-red-800 ring-red-200',
-  VOID: 'bg-slate-100 text-slate-600 ring-slate-200',
+/** Tone in the shared StatusPill: money still due (warning), done (success), problem (danger), void (neutral). */
+export const SETTLEMENT_STATUS_TONES: Record<SettlementStatus, PillTone> = {
+  PENDING: 'warning',
+  PARTIAL: 'warning',
+  SETTLED: 'success',
+  DISPUTED: 'danger',
+  VOID: 'neutral',
 }
 
 export const OUTCOME_LABELS: Record<CodOutcome, string> = {
@@ -49,9 +51,9 @@ export function differenceTone(difference: number): 'short' | 'exact' | 'over' {
 }
 
 export const DIFFERENCE_STYLES = {
-  short: 'text-red-700',
-  exact: 'text-emerald-700',
-  over: 'text-amber-700',
+  short: 'text-danger',
+  exact: 'text-success',
+  over: 'text-warning',
 } as const
 
 /** "1 Nov – 7 Nov 2026" from two YYYY-MM-DD dates. */

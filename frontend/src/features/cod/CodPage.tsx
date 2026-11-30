@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { TruckIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
@@ -16,6 +15,13 @@ import { codErrorMessage, shipmentErrorsOf } from './codErrors'
 import { CreateSettlementDialog } from './components/CodDialogs'
 import { OutstandingCards } from './components/OutstandingCards'
 import { useCreateSettlement, useMissingFees, useUnsettledShipments } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { Checkbox } from '../../components/ui/Checkbox'
+import { Segmented } from '../../components/ui/Tabs'
+import { ArrowRightIcon, CashIcon } from '../../components/icons'
 
 const PAGE_SIZE = 50
 const OUTCOMES: CodOutcome[] = ['DELIVERED', 'RETURNED']
@@ -116,16 +122,19 @@ export function CodPage() {
   }
 
   return (
-    <div className={cn('space-y-6', selected.size > 0 && 'pb-24')}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">COD</h1>
-          <p className="text-sm text-slate-500">Cash the couriers collected for you, and what they still owe.</p>
-        </div>
-        <Link to="/cod/settlements" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-          Settlements →
-        </Link>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="COD"
+        description={<>Cash the couriers collected for you, and what they still owe.</>}
+        actions={
+          <>
+            <Link to="/cod/settlements" className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-sm font-medium text-primary hover:bg-primary-soft">
+              Settlements <ArrowRightIcon size={14} />
+            </Link>
+          </>
+        }
+        className="mb-0"
+      />
 
       <OutstandingCards />
 
@@ -138,23 +147,17 @@ export function CodPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-slate-900">Unsettled shipments</h2>
+          <h2 className="font-semibold text-fg">Unsettled shipments</h2>
           <OutcomeTabs current={outcome} onChange={(o) => setParams({ outcome: o })} />
         </div>
 
         {list.isPending ? (
-          <ListSkeleton />
+          <ListSkeleton label="Loading shipments" />
         ) : list.isError ? (
-          <Alert tone="error">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{codErrorMessage(list.error, 'Could not load the shipments.')}</span>
-              <Button variant="secondary" onClick={() => void list.refetch()}>
-                Try again
-              </Button>
-            </div>
-          </Alert>
+          <ErrorState message={codErrorMessage(list.error, 'Could not load the shipments.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
         ) : !page ? null : page.content.length === 0 ? (
           <EmptyState
+            icon={<CashIcon />}
             title={outcome ? `No unsettled ${OUTCOME_LABELS[outcome].toLowerCase()} shipments` : 'Everything is settled'}
             text="Delivered and returned courier parcels appear here until they are part of a settlement."
           />
@@ -174,11 +177,11 @@ export function CodPage() {
       </section>
 
       {canManage && selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:left-64">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-700" aria-live="polite">
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 shadow-overlay sm:mx-0 sm:rounded-lg sm:border">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-fg" aria-live="polite">
               <span className="font-medium">{selected.size}</span> selected{provider ? ` · ${COURIER_LABELS[provider]}` : ''} · expected{' '}
-              <span className={cn('font-semibold tabular-nums', total <= 0 ? 'text-red-700' : 'text-slate-900')}>{formatTaka(total)}</span>
+              <span className={cn('font-semibold tabular-nums', total <= 0 ? 'text-danger' : 'text-fg')}>{formatTaka(total)}</span>
             </p>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setSelected(new Map())}>
@@ -209,25 +212,14 @@ export function CodPage() {
 }
 
 function OutcomeTabs({ current, onChange }: { current: CodOutcome | undefined; onChange: (o: string | null) => void }) {
-  const tabs: Array<{ value: CodOutcome | null; label: string }> = [{ value: null, label: 'All' }, ...OUTCOMES.map((o) => ({ value: o, label: OUTCOME_LABELS[o] }))]
   return (
-    <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Outcome">
-      {tabs.map((t) => {
-        const active = (t.value ?? undefined) === current
-        return (
-          <button
-            key={t.label}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.value)}
-            className={cn('rounded-md px-3 py-1 text-sm font-medium', active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}
-          >
-            {t.label}
-          </button>
-        )
-      })}
-    </div>
+    <Segmented
+      label="Outcome"
+      size="sm"
+      value={current ?? 'ALL'}
+      onChange={(v) => onChange(v === 'ALL' ? null : v)}
+      items={[{ value: 'ALL', label: 'All' }, ...OUTCOMES.map((o) => ({ value: o, label: OUTCOME_LABELS[o] }))]}
+    />
   )
 }
 
@@ -241,95 +233,65 @@ function ShipmentTable({ rows, selectable, isSelected, canSelect, onToggle, onTo
 }) {
   const allOnPage = rows.length > 0 && rows.every((r) => isSelected(r.shipmentId))
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      <Table>
+        <THead>
           <tr>
             {selectable && (
-              <th className="w-10 px-3 py-3">
-                <input
-                  type="checkbox"
-                  aria-label="Select all on this page"
-                  checked={allOnPage}
-                  onChange={(e) => onTogglePage(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-              </th>
+              <Th className="w-10">
+                <Checkbox label="Select all on this page" hideLabel checked={allOnPage} onChange={(e) => onTogglePage(e.target.checked)} />
+              </Th>
             )}
-            <th className="px-3 py-3 font-medium">Order</th>
-            <th className="px-3 py-3 font-medium">Outcome</th>
-            <th className="hidden px-3 py-3 text-right font-medium sm:table-cell">Collected</th>
-            <th className="hidden px-3 py-3 text-right font-medium md:table-cell">Charges</th>
-            <th className="px-3 py-3 text-right font-medium">Expected payout</th>
-            <th className="hidden px-3 py-3 font-medium lg:table-cell">Finished</th>
+            <Th>Order</Th>
+            <Th>Outcome</Th>
+            <Th numeric className="hidden sm:table-cell">Collected</Th>
+            <Th numeric className="hidden md:table-cell">Charges</Th>
+            <Th numeric>Expected payout</Th>
+            <Th className="hidden lg:table-cell">Finished</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {rows.map((s) => {
             const checked = isSelected(s.shipmentId)
             const charges = (s.courierCharge ?? 0) + (s.codFee ?? 0) + (s.outcome === 'RETURNED' ? (s.returnFee ?? 0) : 0)
             return (
-              <tr key={s.shipmentId} className={checked ? 'bg-indigo-50/50' : 'hover:bg-slate-50'}>
+              <Tr key={s.shipmentId} selected={checked}>
                 {selectable && (
-                  <td className="px-3 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${s.orderNumber}`}
+                  <Td>
+                    <Checkbox
+                      label={`Select ${s.orderNumber}`}
+                      hideLabel
                       checked={checked}
                       disabled={!checked && !canSelect(s)}
                       onChange={() => onToggle(s)}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"
                     />
-                  </td>
+                  </Td>
                 )}
-                <td className="whitespace-nowrap px-3 py-3">
-                  <Link to={`/orders/${s.orderId}`} className="font-medium tabular-nums text-slate-900 hover:text-indigo-600">
+                <Td className="whitespace-nowrap">
+                  <Link to={`/orders/${s.orderId}`} className="font-medium tabular-nums text-fg hover:text-primary">
                     {s.orderNumber}
                   </Link>
-                  <span className="block font-mono text-xs text-slate-500">{s.trackingCode ?? '—'}</span>
-                </td>
-                <td className="px-3 py-3">
-                  <span className={s.outcome === 'RETURNED' ? 'text-red-700' : 'text-slate-700'}>{OUTCOME_LABELS[s.outcome]}</span>
-                  {s.codMismatch && <span className="block text-xs text-amber-700">COD differs</span>}
-                </td>
-                <td className="hidden whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700 sm:table-cell">
+                  <span className="block font-mono text-xs text-fg-muted">{s.trackingCode ?? '—'}</span>
+                </Td>
+                <Td>
+                  <span className={s.outcome === 'RETURNED' ? 'text-danger' : 'text-fg'}>{OUTCOME_LABELS[s.outcome]}</span>
+                  {s.codMismatch && <span className="block text-xs text-warning">COD differs</span>}
+                </Td>
+                <Td numeric className="hidden whitespace-nowrap text-fg sm:table-cell">
                   {s.outcome === 'DELIVERED' ? formatTaka(s.collectedAmount ?? s.codAmount) : '—'}
-                </td>
-                <td className="hidden whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-500 md:table-cell">{formatTaka(charges)}</td>
-                <td className={cn('whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums', (s.expectedPayout ?? 0) < 0 ? 'text-red-700' : 'text-slate-900')}>
+                </Td>
+                <Td numeric className="hidden whitespace-nowrap text-fg-muted md:table-cell">{formatTaka(charges)}</Td>
+                <Td numeric className={cn('whitespace-nowrap', (s.expectedPayout ?? 0) < 0 ? 'text-danger' : 'text-fg')}>
                   {formatTaka(s.expectedPayout)}
-                </td>
-                <td className="hidden whitespace-nowrap px-3 py-3 text-slate-500 lg:table-cell">{s.finishedAt ? formatDateTime(s.finishedAt) : '—'}</td>
-              </tr>
+                </Td>
+                <Td className="hidden whitespace-nowrap text-fg-muted lg:table-cell">{s.finishedAt ? formatDateTime(s.finishedAt) : '—'}</Td>
+              </Tr>
             )
           })}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
 
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <TruckIcon />
-      </span>
-      <h3 className="font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading shipments">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/4 rounded bg-slate-200" />
-          <div className="h-3 w-1/3 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  )
-}

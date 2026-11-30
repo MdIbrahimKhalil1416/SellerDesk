@@ -84,11 +84,11 @@ export function CreateReturnDialog({ open, items, busy, error, itemErrors, onCon
   return (
     <Modal open={open} title="Create a return" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">Choose what the customer sends back. Stock changes only when you receive the parcel.</p>
+        <p className="text-sm text-fg-muted">Choose what the customer sends back. Stock changes only when you receive the parcel.</p>
         {error && <Alert tone="error">{error}</Alert>}
         <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Units coming back</legend>
-          <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+          <legend className="text-sm font-medium text-fg">Units coming back</legend>
+          <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
             {returnable.map((item) => {
               const sentIndex = sentOrder.indexOf(item.variantId)
               const serverError = sentIndex >= 0 ? itemErrors?.get(sentIndex) : undefined
@@ -97,12 +97,12 @@ export function CreateReturnDialog({ open, items, busy, error, itemErrors, onCon
               return (
                 <li key={item.variantId} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-slate-900">{item.productName}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="block truncate font-medium text-fg">{item.productName}</span>
+                    <span className="text-xs text-fg-muted">
                       {item.variantName} · {item.sku} · up to {item.returnableQuantity}
                     </span>
                     {(serverError || invalid) && (
-                      <span className="block text-xs text-red-700">{serverError ?? `Enter 0–${item.returnableQuantity}`}</span>
+                      <span className="block text-xs text-danger">{serverError ?? `Enter 0–${item.returnableQuantity}`}</span>
                     )}
                   </span>
                   <CountInput
@@ -116,7 +116,7 @@ export function CreateReturnDialog({ open, items, busy, error, itemErrors, onCon
               )
             })}
           </ul>
-          {touched && nothingChosen && !anyInvalidCount && <p className="mt-1 text-sm text-red-700">Choose at least one unit.</p>}
+          {touched && nothingChosen && !anyInvalidCount && <p className="mt-1 text-sm text-danger">Choose at least one unit.</p>}
         </fieldset>
         <Select label="Reason" value={reason} onChange={(e) => setReason(e.target.value as ReturnReason)} options={RETURN_REASON_OPTIONS} disabled={busy} />
         <TextArea
@@ -172,7 +172,7 @@ export function CloseReturnDialog({ open, neverReceived, currentLoss, busy, erro
   return (
     <Modal open={open} title="Close the return?" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate className="space-y-3">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-fg-muted">
           {neverReceived
             ? 'The parcel was never received: nothing goes back on the shelf, and these units cannot be returned again.'
             : 'After closing, nothing about this return can change.'}

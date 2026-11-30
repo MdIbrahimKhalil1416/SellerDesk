@@ -1,9 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
-import { TruckIcon } from '../../components/icons'
-import { Alert } from '../../components/ui/Alert'
-import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
-import { cn } from '../../lib/cn'
 import { formatTaka } from '../../lib/money'
 import type { ShipmentListParams, ShipmentStatus, ShipmentSummary } from '../../types/shipment'
 import { formatDateTime } from '../orders/orderLabels'
@@ -11,6 +7,12 @@ import { ShipmentFlags, ShipmentStatusBadge } from './components/ShipmentStatusB
 import { useShipmentList } from './queries'
 import { COURIER_LABELS, SHIPMENT_STATUS_LABELS, SHIPMENT_STATUSES } from './shipmentLabels'
 import { shipmentErrorMessage } from './shipmentErrors'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { Tabs } from '../../components/ui/Tabs'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { TruckIcon } from '../../components/icons'
 
 const PAGE_SIZE = 20
 
@@ -52,31 +54,27 @@ export function ShipmentListPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Shipments</h1>
-        {page && (
-          <p className="text-sm text-slate-500">
-            {page.totalElements} shipment{page.totalElements === 1 ? '' : 's'}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title="Shipments"
+        description={page ? `${page.totalElements} shipment${page.totalElements === 1 ? '' : 's'}` : undefined}
+        className="mb-0"
+      />
 
-      <StatusTabs current={status} onChange={(s) => setParams({ status: s })} />
-      {hint && <p className="text-sm text-slate-600">{hint}</p>}
+      <Tabs
+        label="Shipment status"
+        value={status ?? 'ALL'}
+        onChange={(v) => setParams({ status: v === 'ALL' ? null : v })}
+        items={[{ value: 'ALL', label: 'All' }, ...SHIPMENT_STATUSES.map((s) => ({ value: s, label: SHIPMENT_STATUS_LABELS[s] }))]}
+      />
+      {hint && <p className="text-sm text-fg-muted">{hint}</p>}
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading shipments" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{shipmentErrorMessage(list.error, 'Could not load shipments.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={shipmentErrorMessage(list.error, 'Could not load shipments.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : !page ? null : page.content.length === 0 ? (
         <EmptyState
+          icon={<TruckIcon />}
           title={status ? 'No shipments in this tab' : 'No shipments yet'}
           text={status ? `No shipment is “${SHIPMENT_STATUS_LABELS[status]}” right now.` : 'Packed orders you send to a courier appear here.'}
         />
@@ -91,77 +89,47 @@ export function ShipmentListPage() {
   )
 }
 
-function StatusTabs({ current, onChange }: { current: ShipmentStatus | undefined; onChange: (status: string | null) => void }) {
-  const tabs: Array<{ value: ShipmentStatus | null; label: string }> = [
-    { value: null, label: 'All' },
-    ...SHIPMENT_STATUSES.map((s) => ({ value: s, label: SHIPMENT_STATUS_LABELS[s] })),
-  ]
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Shipment status">
-      <div className="flex min-w-max gap-1 border-b border-slate-200">
-        {tabs.map((tab) => {
-          const active = (tab.value ?? undefined) === current
-          return (
-            <button
-              key={tab.label}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition',
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800',
-              )}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
 function ShipmentTable({ shipments }: { shipments: ShipmentSummary[] }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Order</th>
-            <th className="px-4 py-3 font-medium">Courier</th>
-            <th className="px-4 py-3 font-medium">Tracking</th>
-            <th className="px-4 py-3 text-right font-medium">COD</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Updated</th>
+            <Th>Order</Th>
+            <Th>Courier</Th>
+            <Th>Tracking</Th>
+            <Th numeric>COD</Th>
+            <Th>Status</Th>
+            <Th>Updated</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {shipments.map((s) => (
-            <tr key={s.id} className="hover:bg-slate-50">
-              <td className="whitespace-nowrap px-4 py-3">
-                <Link to={`/orders/${s.orderId}`} className="font-medium tabular-nums text-slate-900 hover:text-indigo-600">
+            <Tr key={s.id}>
+              <Td className="whitespace-nowrap">
+                <Link to={`/orders/${s.orderId}`} className="font-medium tabular-nums text-fg hover:text-primary">
                   {s.orderNumber}
                 </Link>
-              </td>
-              <td className="px-4 py-3 text-slate-700">{COURIER_LABELS[s.provider]}</td>
-              <td className="px-4 py-3 font-mono text-xs text-slate-700">{s.trackingCode ?? '—'}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-900">
+              </Td>
+              <Td className="text-fg">{COURIER_LABELS[s.provider]}</Td>
+              <Td className="font-mono text-fg">{s.trackingCode ?? '—'}</Td>
+              <Td numeric className="whitespace-nowrap text-fg">
                 {formatTaka(s.codAmount)}
-                {s.collectedAmount !== null && s.codMismatch && <span className="block text-xs text-amber-700">got {formatTaka(s.collectedAmount)}</span>}
-              </td>
-              <td className="px-4 py-3">
+                {s.collectedAmount !== null && s.codMismatch && <span className="block text-xs text-warning">got {formatTaka(s.collectedAmount)}</span>}
+              </Td>
+              <Td>
                 <div className="flex flex-wrap items-center gap-1">
                   <ShipmentStatusBadge status={s.status} />
                   <ShipmentFlags codMismatch={s.codMismatch} needsManualCheck={s.needsManualCheck} />
                 </div>
-                {s.failureReason && <span className="mt-0.5 block text-xs text-red-700">{s.failureReason}</span>}
-              </td>
-              <td className="whitespace-nowrap px-4 py-3 text-slate-500">{formatDateTime(s.updatedAt)}</td>
-            </tr>
+                {s.failureReason && <span className="mt-0.5 block text-xs text-danger">{s.failureReason}</span>}
+              </Td>
+              <Td className="whitespace-nowrap text-fg-muted">{formatDateTime(s.updatedAt)}</Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -171,20 +139,20 @@ function ShipmentCards({ shipments }: { shipments: ShipmentSummary[] }) {
     <ul className="space-y-2 md:hidden">
       {shipments.map((s) => (
         <li key={s.id}>
-          <Link to={`/orders/${s.orderId}`} className="block rounded-xl border border-slate-200 bg-white p-3">
+          <Link to={`/orders/${s.orderId}`} className="block rounded-lg border border-border bg-surface p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium tabular-nums text-slate-900">{s.orderNumber}</p>
+              <p className="font-medium tabular-nums text-fg">{s.orderNumber}</p>
               <ShipmentStatusBadge status={s.status} />
             </div>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-fg">
               {COURIER_LABELS[s.provider]}
               {s.trackingCode && <span className="font-mono text-xs"> · {s.trackingCode}</span>}
             </p>
-            <p className="mt-1 text-sm text-slate-500">COD {formatTaka(s.codAmount)}</p>
-            {s.failureReason && <p className="text-xs text-red-700">{s.failureReason}</p>}
+            <p className="mt-1 text-sm text-fg-muted">COD {formatTaka(s.codAmount)}</p>
+            {s.failureReason && <p className="text-xs text-danger">{s.failureReason}</p>}
             <div className="mt-1 flex items-center justify-between gap-2">
               <ShipmentFlags codMismatch={s.codMismatch} needsManualCheck={s.needsManualCheck} />
-              <span className="text-xs text-slate-400">{formatDateTime(s.updatedAt)}</span>
+              <span className="text-xs text-fg-subtle">{formatDateTime(s.updatedAt)}</span>
             </div>
           </Link>
         </li>
@@ -193,27 +161,4 @@ function ShipmentCards({ shipments }: { shipments: ShipmentSummary[] }) {
   )
 }
 
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <TruckIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading shipments">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/4 rounded bg-slate-200" />
-          <div className="h-3 w-1/3 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  )
-}

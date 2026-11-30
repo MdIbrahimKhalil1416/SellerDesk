@@ -1,4 +1,5 @@
 import type { CourierCode, EventSource, ShipmentStatus } from '../../types/shipment'
+import type { PillTone } from '../../components/ui/StatusPill'
 
 export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
   BOOKING: 'Booking…',
@@ -14,15 +15,16 @@ export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
 /** On the way to the customer first, then the dead ends; for the status tabs. */
 export const SHIPMENT_STATUSES: ShipmentStatus[] = ['BOOKING', 'CREATED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'RETURNED', 'CANCELLED', 'FAILED']
 
-export const SHIPMENT_STATUS_STYLES: Record<ShipmentStatus, string> = {
-  BOOKING: 'bg-amber-50 text-amber-800 ring-amber-200',
-  CREATED: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
-  PICKED_UP: 'bg-violet-50 text-violet-800 ring-violet-200',
-  IN_TRANSIT: 'bg-violet-50 text-violet-800 ring-violet-200',
-  DELIVERED: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  RETURNED: 'bg-red-50 text-red-800 ring-red-200',
-  CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-200',
-  FAILED: 'bg-red-50 text-red-800 ring-red-200',
+/** Tone in the shared StatusPill: waiting (warning), moving (info), delivered (success), back or failed (danger). */
+export const SHIPMENT_STATUS_TONES: Record<ShipmentStatus, PillTone> = {
+  BOOKING: 'warning',
+  CREATED: 'info',
+  PICKED_UP: 'info',
+  IN_TRANSIT: 'info',
+  DELIVERED: 'success',
+  RETURNED: 'danger',
+  CANCELLED: 'neutral',
+  FAILED: 'danger',
 }
 
 /**

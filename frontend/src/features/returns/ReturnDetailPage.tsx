@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router'
 import { ArrowLeftIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { Spinner } from '../../components/ui/Spinner'
 import { getApiError } from '../../lib/apiError'
 import { formatTaka } from '../../lib/money'
 import type { Return, ReturnItem } from '../../types/return'
@@ -15,36 +14,27 @@ import { ReturnStatusBadge } from './components/ReturnStatusBadge'
 import { useCloseReturn, useReceiveReturn, useReturn } from './queries'
 import { parseCount, RETURN_KIND_LABELS, RETURN_REASON_LABELS, RETURN_SOURCE_LABELS } from './returnLabels'
 import { itemErrorsOf, returnErrorMessage } from './returnErrors'
+import { DetailSkeleton } from '../../components/ui/Skeleton'
+import { ResourceError } from '../../components/ui/EmptyState'
+import { useBreadcrumb } from '../../layouts/breadcrumbStore'
+import { StatusPill } from '../../components/ui/StatusPill'
 
 /** /returns/:id (RETURN_VIEW). */
 export function ReturnDetailPage() {
   const { id = '' } = useParams()
   const ret = useReturn(id)
 
-  if (ret.isPending) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-slate-600" role="status">
-        <Spinner /> Loading return…
-      </div>
-    )
-  }
+  if (ret.isPending) return <DetailSkeleton label="Loading return" />
   if (ret.isError) {
-    const notFound = getApiError(ret.error)?.code === 'NOT_FOUND'
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{notFound ? 'Return not found' : 'Could not load the return'}</h1>
-        <p className="mt-2 text-sm text-slate-600">{notFound ? 'The link may be wrong.' : returnErrorMessage(ret.error)}</p>
-        <div className="mt-4 flex justify-center gap-2">
-          <Link to="/returns" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-            Back to returns
-          </Link>
-          {!notFound && (
-            <Button variant="secondary" onClick={() => void ret.refetch()}>
-              Try again
-            </Button>
-          )}
-        </div>
-      </div>
+      <ResourceError
+        notFound={getApiError(ret.error)?.code === 'NOT_FOUND'}
+        what="return"
+        message={returnErrorMessage(ret.error)}
+        back={{ to: '/returns', label: 'Back to returns' }}
+        onRetry={() => void ret.refetch()}
+        retrying={ret.isFetching}
+      />
     )
   }
   return <ReturnDetail key={ret.data.id} ret={ret.data} />
@@ -55,23 +45,23 @@ function ReturnDetail({ ret }: { ret: Return }) {
   const close = useCloseReturn(ret.id)
   const [closeOpen, setCloseOpen] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  useBreadcrumb(`Return of ${ret.orderNumber}`)
   // Buttons follow the server's allowedActions (status + RETURN_MANAGE); nothing else is offered.
   const canReceive = ret.allowedActions.includes('RECEIVE')
   const canClose = ret.allowedActions.includes('CLOSE')
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <Link to="/returns" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
-        <ArrowLeftIcon /> Returns
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <Link to="/returns" className="mb-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-fg-muted hover:text-fg">
+            <ArrowLeftIcon size={14} /> Returns
+          </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">
+            <h1 className="text-xl font-semibold tracking-tight text-fg">
               Return of{' '}
               {can('ORDER_VIEW') ? (
-                <Link to={`/orders/${ret.orderId}`} className="tabular-nums hover:text-indigo-600">
+                <Link to={`/orders/${ret.orderId}`} className="tabular-nums text-primary hover:underline">
                   {ret.orderNumber}
                 </Link>
               ) : (
@@ -80,7 +70,7 @@ function ReturnDetail({ ret }: { ret: Return }) {
             </h1>
             <ReturnStatusBadge status={ret.status} />
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-fg-muted">
             {formatDateTime(ret.createdAt)} · {RETURN_KIND_LABELS[ret.kind]} · by {ret.createdBy.name}
           </p>
         </div>
@@ -169,17 +159,17 @@ function ReceiveForm({ ret, onDone }: { ret: Return; onDone: (message: string) =
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="rounded-xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-200 px-4 py-3 sm:px-5">
-        <h2 className="font-semibold text-slate-900">Mark received</h2>
-        <p className="text-sm text-slate-500">Open the parcel and record each item. Only units back on the shelf are added to stock.</p>
+    <form onSubmit={onSubmit} noValidate className="rounded-lg border border-border bg-surface">
+      <div className="border-b border-border px-4 py-3 sm:px-5">
+        <h2 className="font-semibold text-fg">Mark received</h2>
+        <p className="text-sm text-fg-muted">Open the parcel and record each item. Only units back on the shelf are added to stock.</p>
       </div>
       {receive.isError && (
         <Alert tone="error" className="mx-4 mt-3 sm:mx-5">
           {returnErrorMessage(receive.error, 'Could not save the return.')}
         </Alert>
       )}
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-border">
         {lines.map((l, i) => {
           const lineError =
             serverItemErrors.get(i) ??
@@ -191,7 +181,7 @@ function ReceiveForm({ ret, onDone }: { ret: Return; onDone: (message: string) =
           return (
             <li key={l.item.variantId} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
               <ItemName item={l.item} />
-              <label className="flex items-center gap-2 text-sm text-slate-600">
+              <label className="flex items-center gap-2 text-sm text-fg-muted">
                 Back on shelf
                 <CountInput
                   label={`${l.item.sku}: units back on the shelf`}
@@ -201,7 +191,7 @@ function ReceiveForm({ ret, onDone }: { ret: Return; onDone: (message: string) =
                   disabled={receive.isPending}
                 />
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-600">
+              <label className="flex items-center gap-2 text-sm text-fg-muted">
                 Damaged
                 <CountInput
                   label={`${l.item.sku}: damaged units`}
@@ -213,16 +203,16 @@ function ReceiveForm({ ret, onDone }: { ret: Return; onDone: (message: string) =
               </label>
               <p className="w-full text-xs sm:w-auto">
                 {lineError ? (
-                  <span className="text-red-700">{lineError}</span>
+                  <span className="text-danger">{lineError}</span>
                 ) : l.missing ? (
-                  <span className="text-amber-700">{l.missing} missing</span>
+                  <span className="text-warning">{l.missing} missing</span>
                 ) : null}
               </p>
             </li>
           )
         })}
       </ul>
-      <div className="flex justify-end border-t border-slate-200 px-4 py-3 sm:px-5">
+      <div className="flex justify-end border-t border-border px-4 py-3 sm:px-5">
         <Button type="submit" loading={receive.isPending}>
           Mark received
         </Button>
@@ -234,8 +224,8 @@ function ReceiveForm({ ret, onDone }: { ret: Return; onDone: (message: string) =
 function ItemName({ item }: { item: ReturnItem }) {
   return (
     <div className="min-w-0 flex-1 basis-48">
-      <p className="truncate font-medium text-slate-900">{item.productName}</p>
-      <p className="text-sm text-slate-500">
+      <p className="truncate font-medium text-fg">{item.productName}</p>
+      <p className="text-sm text-fg-muted">
         {item.variantName} · <span className="font-mono text-xs">{item.sku}</span> · {item.expectedQuantity} expected
       </p>
     </div>
@@ -246,9 +236,9 @@ function ItemName({ item }: { item: ReturnItem }) {
 function ItemsTable({ ret }: { ret: Return }) {
   const received = ret.status !== 'EXPECTED' && ret.items.some((i) => i.restockableQuantity !== null)
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <h2 className="border-b border-slate-200 px-4 py-3 font-semibold text-slate-900 sm:px-5">Items</h2>
-      <ul className="divide-y divide-slate-100">
+    <section className="rounded-lg border border-border bg-surface">
+      <h2 className="border-b border-border px-4 py-3 font-semibold text-fg sm:px-5">Items</h2>
+      <ul className="divide-y divide-border">
         {ret.items.map((item) => (
           <li key={item.variantId} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5">
             <ItemName item={item} />
@@ -259,7 +249,7 @@ function ItemsTable({ ret }: { ret: Return }) {
                 {!!item.missingQuantity && <Chip tone="amber" text={`${item.missingQuantity} missing`} />}
               </span>
             ) : (
-              <span className="text-slate-500">{ret.status === 'CLOSED' ? 'Never received' : 'Not received yet'}</span>
+              <span className="text-fg-muted">{ret.status === 'CLOSED' ? 'Never received' : 'Not received yet'}</span>
             )}
           </li>
         ))}
@@ -269,40 +259,35 @@ function ItemsTable({ ret }: { ret: Return }) {
 }
 
 function Chip({ tone, text }: { tone: 'green' | 'red' | 'amber'; text: string }) {
-  const styles = {
-    green: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-    red: 'bg-red-50 text-red-800 ring-red-200',
-    amber: 'bg-amber-50 text-amber-800 ring-amber-200',
-  }[tone]
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${styles}`}>{text}</span>
+  return <StatusPill tone={tone === 'green' ? 'success' : tone === 'red' ? 'danger' : 'warning'}>{text}</StatusPill>
 }
 
 function InfoSection({ ret }: { ret: Return }) {
   return (
-    <section className="h-fit rounded-xl border border-slate-200 bg-white p-4 text-sm sm:p-5">
-      <h2 className="font-semibold text-slate-900">Details</h2>
+    <section className="h-fit rounded-lg border border-border bg-surface p-4 text-sm sm:p-5">
+      <h2 className="font-semibold text-fg">Details</h2>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <dt className="text-slate-500">Customer</dt>
-        <dd className="text-slate-900">
+        <dt className="text-fg-muted">Customer</dt>
+        <dd className="text-fg">
           {ret.customer.name}
-          <span className="block tabular-nums text-slate-500">{ret.customer.phone}</span>
+          <span className="block tabular-nums text-fg-muted">{ret.customer.phone}</span>
         </dd>
-        <dt className="text-slate-500">Reason</dt>
-        <dd className="text-slate-900">{RETURN_REASON_LABELS[ret.reason]}</dd>
-        <dt className="text-slate-500">Created by</dt>
-        <dd className="text-slate-700">{RETURN_SOURCE_LABELS[ret.source]}</dd>
-        <dt className="text-slate-500">Shipping loss</dt>
-        <dd className="tabular-nums text-slate-900">{ret.returnShippingLoss === null ? 'Not entered' : formatTaka(ret.returnShippingLoss)}</dd>
+        <dt className="text-fg-muted">Reason</dt>
+        <dd className="text-fg">{RETURN_REASON_LABELS[ret.reason]}</dd>
+        <dt className="text-fg-muted">Created by</dt>
+        <dd className="text-fg">{RETURN_SOURCE_LABELS[ret.source]}</dd>
+        <dt className="text-fg-muted">Shipping loss</dt>
+        <dd className="tabular-nums text-fg">{ret.returnShippingLoss === null ? 'Not entered' : formatTaka(ret.returnShippingLoss)}</dd>
         {ret.damagedValue > 0 && (
           <>
-            <dt className="text-slate-500">Damaged value</dt>
-            <dd className="tabular-nums text-red-700">{formatTaka(ret.damagedValue)}</dd>
+            <dt className="text-fg-muted">Damaged value</dt>
+            <dd className="tabular-nums text-danger">{formatTaka(ret.damagedValue)}</dd>
           </>
         )}
         {ret.receivedAt && (
           <>
-            <dt className="text-slate-500">Received</dt>
-            <dd className="text-slate-700">
+            <dt className="text-fg-muted">Received</dt>
+            <dd className="text-fg">
               {formatDateTime(ret.receivedAt)}
               {ret.receivedBy && ` · ${ret.receivedBy.name}`}
             </dd>
@@ -310,15 +295,15 @@ function InfoSection({ ret }: { ret: Return }) {
         )}
         {ret.closedAt && (
           <>
-            <dt className="text-slate-500">Closed</dt>
-            <dd className="text-slate-700">
+            <dt className="text-fg-muted">Closed</dt>
+            <dd className="text-fg">
               {formatDateTime(ret.closedAt)}
               {ret.closedBy && ` · ${ret.closedBy.name}`}
             </dd>
           </>
         )}
       </dl>
-      {ret.notes && <p className="mt-3 whitespace-pre-line text-slate-700">{ret.notes}</p>}
+      {ret.notes && <p className="mt-3 whitespace-pre-line text-fg">{ret.notes}</p>}
     </section>
   )
 }

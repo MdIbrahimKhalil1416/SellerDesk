@@ -1,12 +1,12 @@
-import { cn } from '../../../lib/cn'
+import { StatusPill } from '../../../components/ui/StatusPill'
 import type { ShipmentStatus } from '../../../types/shipment'
-import { SHIPMENT_STATUS_LABELS, SHIPMENT_STATUS_STYLES } from '../shipmentLabels'
+import { SHIPMENT_STATUS_LABELS, SHIPMENT_STATUS_TONES } from '../shipmentLabels'
 
 export function ShipmentStatusBadge({ status, className }: { status: ShipmentStatus; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1', SHIPMENT_STATUS_STYLES[status], className)}>
+    <StatusPill tone={SHIPMENT_STATUS_TONES[status]} className={className}>
       {SHIPMENT_STATUS_LABELS[status]}
-    </span>
+    </StatusPill>
   )
 }
 
@@ -15,8 +15,8 @@ export function ShipmentFlags({ codMismatch, needsManualCheck }: { codMismatch: 
   if (!codMismatch && !needsManualCheck) return null
   return (
     <span className="inline-flex flex-wrap gap-1">
-      {codMismatch && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">COD mismatch</span>}
-      {needsManualCheck && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Check courier panel</span>}
+      {codMismatch && <StatusPill tone="warning">COD mismatch</StatusPill>}
+      {needsManualCheck && <StatusPill tone="warning">Check courier panel</StatusPill>}
     </span>
   )
 }

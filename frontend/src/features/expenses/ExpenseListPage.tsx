@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { CashIcon, PlusIcon } from '../../components/icons'
+import { PlusIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -14,6 +14,13 @@ import { usePermissions } from '../auth/usePermissions'
 import { ExpenseFormDialog } from './components/ExpenseFormDialog'
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_OPTIONS, expenseErrorMessage, formatDay } from './expenseLabels'
 import { useArchiveExpense, useExpenseList } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { ErrorState } from '../../components/ui/EmptyState'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Tabs } from '../../components/ui/Tabs'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { ReceiptIcon } from '../../components/icons'
 
 const PAGE_SIZE = 20
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -71,21 +78,18 @@ export function ExpenseListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Expenses</h1>
-          {page && (
-            <p className="text-sm text-slate-500">
-              {page.totalElements} expense{page.totalElements === 1 ? '' : 's'} · {formatTaka(page.totalAmount)} in total
-            </p>
-          )}
-        </div>
-        {canManage && (
-          <Button onClick={() => setEditing('new')}>
-            <PlusIcon /> Add expense
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Expenses"
+        description={page ? `${page.totalElements} expense${page.totalElements === 1 ? '' : 's'} · ${formatTaka(page.totalAmount)} in total` : undefined}
+        actions={
+          canManage && (
+            <Button onClick={() => setEditing('new')}>
+              <PlusIcon /> Add expense
+            </Button>
+          )
+        }
+        className="mb-0"
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-48">
@@ -104,60 +108,36 @@ export function ExpenseListPage() {
           </Button>
         )}
       </div>
-      {datesBackwards && <p className="text-sm text-red-700">The “From” date must not be after the “To” date.</p>}
+      {datesBackwards && <p className="text-sm text-danger">The “From” date must not be after the “To” date.</p>}
 
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Archived">
-        <div className="flex min-w-max gap-1 border-b border-slate-200">
-          {ARCHIVED_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={archived === tab.value}
-              onClick={() => setParams({ archived: tab.value === 'false' ? null : tab.value })}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition',
-                archived === tab.value ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Tabs label="Archived" value={archived} onChange={(v) => setParams({ archived: v === 'false' ? null : v })} items={ARCHIVED_TABS} />
 
       {archive.isError && <Alert tone="error">{expenseErrorMessage(archive.error, 'Could not archive the expense.')}</Alert>}
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading expenses" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{expenseErrorMessage(list.error, 'Could not load expenses.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={expenseErrorMessage(list.error, 'Could not load expenses.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : !page ? null : page.content.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-            <CashIcon />
-          </span>
-          <h2 className="font-semibold text-slate-900">{filtered ? 'No expenses match' : 'No expenses yet'}</h2>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">
-            {filtered
+        <EmptyState
+          icon={<ReceiptIcon />}
+          title={filtered ? 'No expenses match' : 'No expenses yet'}
+          text={
+            filtered
               ? 'Try another category, date range or tab.'
               : canManage
                 ? 'Record what the shop spends (ads, packaging, salary, rent) to see your real profit.'
-                : 'Expenses recorded by the shop owner or accountant appear here.'}
-          </p>
-          {!filtered && canManage && (
-            <Button className="mt-4" onClick={() => setEditing('new')}>
-              <PlusIcon /> Add expense
-            </Button>
-          )}
-        </div>
+                : 'Expenses recorded by the shop owner or accountant appear here.'
+          }
+          action={
+            !filtered &&
+            canManage && (
+              <Button onClick={() => setEditing('new')}>
+                <PlusIcon /> Add expense
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
           <ExpenseTable expenses={page.content} canManage={canManage} onEdit={setEditing} onArchive={setArchiving} />
@@ -195,14 +175,14 @@ export function ExpenseListPage() {
 
 function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="text-sm text-slate-700">
+    <label className="text-sm text-fg">
       <span className="mb-1.5 block font-medium">{label}</span>
       <input
         type="date"
         value={value}
         max={dhakaToday()}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm"
+        className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm shadow-xs"
       />
     </label>
   )
@@ -230,42 +210,42 @@ function Actions({ expense, canManage, onEdit, onArchive }: RowActions & { expen
 
 function ExpenseTable({ expenses, ...actions }: RowActions & { expenses: Expense[] }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Date</th>
-            <th className="px-4 py-3 font-medium">Category</th>
-            <th className="px-4 py-3 text-right font-medium">Amount</th>
-            <th className="px-4 py-3 font-medium">Note</th>
-            <th className="px-4 py-3 font-medium">Recorded by</th>
-            <th className="px-4 py-3">
+            <Th>Date</Th>
+            <Th>Category</Th>
+            <Th numeric>Amount</Th>
+            <Th>Note</Th>
+            <Th>Recorded by</Th>
+            <Th>
               <span className="sr-only">Actions</span>
-            </th>
+            </Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {expenses.map((e) => (
-            <tr key={e.id} className={cn('hover:bg-slate-50', e.archived && 'text-slate-500')}>
-              <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDay(e.expenseDate)}</td>
-              <td className="px-4 py-3">
+            <Tr key={e.id} className={cn('', e.archived && 'text-fg-muted')}>
+              <Td className="whitespace-nowrap">{formatDay(e.expenseDate)}</Td>
+              <Td>
                 {EXPENSE_CATEGORY_LABELS[e.category]}
-                {e.archived && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Archived</span>}
-              </td>
-              <td className={cn('whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums', e.archived ? 'line-through' : 'text-slate-900')}>
+                {e.archived && <span className="ml-2 rounded bg-surface-sunken px-1.5 py-0.5 text-xs text-fg-muted">Archived</span>}
+              </Td>
+              <Td numeric className={cn('whitespace-nowrap', e.archived ? 'line-through' : 'text-fg')}>
                 {formatTaka(e.amount)}
-              </td>
-              <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={e.note ?? undefined}>
+              </Td>
+              <Td className="max-w-xs truncate text-fg-muted" title={e.note ?? undefined}>
                 {e.note ?? '—'}
-              </td>
-              <td className="px-4 py-3 text-slate-600">{e.updatedByName ?? e.createdByName}</td>
-              <td className="px-4 py-2">
+              </Td>
+              <Td className="text-fg-muted">{e.updatedByName ?? e.createdByName}</Td>
+              <Td>
                 <Actions expense={e} {...actions} />
-              </td>
-            </tr>
+              </Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -274,18 +254,18 @@ function ExpenseCards({ expenses, ...actions }: RowActions & { expenses: Expense
   return (
     <ul className="space-y-2 md:hidden">
       {expenses.map((e) => (
-        <li key={e.id} className="rounded-xl border border-slate-200 bg-white p-3">
+        <li key={e.id} className="rounded-lg border border-border bg-surface p-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="font-medium text-slate-900">
+              <p className="font-medium text-fg">
                 {EXPENSE_CATEGORY_LABELS[e.category]}
-                {e.archived && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-600">Archived</span>}
+                {e.archived && <span className="ml-2 rounded bg-surface-sunken px-1.5 py-0.5 text-xs font-normal text-fg-muted">Archived</span>}
               </p>
-              <p className="text-xs tabular-nums text-slate-500">{formatDay(e.expenseDate)}</p>
+              <p className="text-xs tabular-nums text-fg-muted">{formatDay(e.expenseDate)}</p>
             </div>
-            <p className={cn('font-semibold tabular-nums', e.archived ? 'text-slate-500 line-through' : 'text-slate-900')}>{formatTaka(e.amount)}</p>
+            <p className={cn('font-semibold tabular-nums', e.archived ? 'text-fg-muted line-through' : 'text-fg')}>{formatTaka(e.amount)}</p>
           </div>
-          {e.note && <p className="mt-1 text-sm text-slate-600">{e.note}</p>}
+          {e.note && <p className="mt-1 text-sm text-fg-muted">{e.note}</p>}
           <Actions expense={e} {...actions} />
         </li>
       ))}
@@ -293,15 +273,3 @@ function ExpenseCards({ expenses, ...actions }: RowActions & { expenses: Expense
   )
 }
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading expenses">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="animate-pulse space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-3 w-1/4 rounded bg-slate-200" />
-          <div className="h-3 w-1/3 rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  )
-}
