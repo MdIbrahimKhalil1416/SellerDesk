@@ -1,4 +1,4 @@
-# SellerDesk — MongoDB Schema (Phase 1, courier, returns and COD: Phase 2)
+# SellerDesk — MongoDB Schema (Phase 1, courier, returns and COD: Phase 2, expenses: Phase 3)
 
 Collections: `shops`, `users`, `otp_tokens`, `products` (variants embedded),
 `stock_movements`, `customers`, `orders` (items embedded as snapshots).
@@ -381,7 +381,8 @@ Full design: `modules/ORDER.md` §2–§4 (built: `order.model.Order`). Summary:
 (Int64), `returnedRestocked` (Boolean, set only by the one-step `POST /orders/{id}/return`),
 `returnableQuantity` (Int32, units that can still be returned: `quantity` at create / PENDING edit,
 lowered by every return with a conditional `$inc`; missing on older orders = `quantity`, set on
-their first return).
+their first return), `unitCost` (Int64, nullable: the variant's `costPrice` when the item was added;
+`null` or missing = unknown, never 0; §9e).
 
 **Indexes:**
 - `{ shopId: 1, orderNumber: 1 }` **unique**.
@@ -505,7 +506,8 @@ version). Never deleted: a wrong return is closed with a note.
 | `version`, `createdAt`, `updatedAt` | | Y | |
 
 **`ReturnItem`** (snapshot of the order item): `productId`, `variantId`, `sku`, `productName`,
-`variantName`, `unitPrice` (Int64), `expectedQuantity` (Int32), and from `RECEIVED` on
+`variantName`, `unitPrice` (Int64), `unitCost` (Int64, nullable, copied from the order item; §9e),
+`expectedQuantity` (Int32), and from `RECEIVED` on
 `restockableQuantity`, `damagedQuantity`, `missingQuantity` (Int32; sum = expected).
 
 **Indexes:**
@@ -609,6 +611,45 @@ Full design: `modules/NOTIFICATIONS.md` §2 (built: `notification.model.Notifica
 `shops` is read across shops by `ShopRoutingRepository` (ids of active shops only) for the
 scheduled jobs; each shop is then handled alone inside `SystemActorScope` (documented exception,
 like `ShipmentRoutingRepository`).
+
+---
+
+## 9e. `expenses` (Phase 3)
+
+Full design: `modules/PROFIT.md` §2 (built: `expense.model.Expense`). Owner: `expense`. Inserted once;
+edits and archive are conditional updates (`{_id, shopId, version, archived: false}` /
+`{_id, shopId, archived: false}`). Never deleted: archived expenses leave every total.
+
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| `_id` | ObjectId | Y | |
+| `shopId` | ObjectId | Y | from the JWT |
+| `category` | String | Y | `ADS`, `PACKAGING`, `SALARY`, `RENT`, `UTILITIES`, `OTHER` |
+| `amount` | Int64 | Y | poisha, `1`–`1,000,000,000` |
+| `expenseDate` | Date | Y | the Dhaka day, stored as the instant of 00:00 Dhaka (`2026-11-15` → `2026-11-14T18:00:00Z`) |
+| `note` | String | N | ≤ 500; required for `OTHER` |
+| `requestId` | String | N | client UUID of the create (lowercase) |
+| `archived` | Boolean | Y | |
+| `archivedAt`, `archivedBy`, `archivedByName` | | N | |
+| `createdBy`, `createdByName` | ObjectId, String | Y | |
+| `updatedBy`, `updatedByName` | ObjectId, String | N | last edit |
+| `version`, `createdAt`, `updatedAt` | | Y | |
+
+**Indexes:**
+- `{ shopId: 1, archived: 1, expenseDate: -1, _id: -1 }`: default list and range totals.
+- `{ shopId: 1, archived: 1, category: 1, expenseDate: -1, _id: -1 }`: category filter.
+- `{ shopId: 1, requestId: 1 }` **unique**, partial (`requestId` exists): idempotent create.
+
+**Cost snapshots (Phase 3, `modules/PROFIT.md` §3):** `orders.items[].unitCost` and
+`returns.items[].unitCost` (Int64, poisha, nullable). An order item copies the variant's `costPrice`
+when it is added (create, or a new item in a PENDING edit; an existing item keeps its snapshot); a
+return item copies the order item's. No `costPrice` → `null`. Documents written before Phase 3 have
+no field, which reads as `null`: **unknown, never 0**. No backfill (decided): such orders are left
+out of profit and reported. `returns` got two more indexes for profit: `{ shopId: 1, receivedAt: 1 }`
+and `{ shopId: 1, closedAt: 1 }`, both partial (field exists).
+
+`migrations` marker `2026-11-30-profit-permissions`: existing owners and accountants got
+`PROFIT_VIEW` / `EXPENSE_MANAGE` once.
 
 ---
 

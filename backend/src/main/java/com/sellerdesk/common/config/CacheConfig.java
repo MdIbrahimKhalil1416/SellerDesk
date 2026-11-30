@@ -41,6 +41,13 @@ public class CacheConfig {
     public static final String ANALYTICS = "analytics";
     public static final Duration ANALYTICS_TTL = Duration.ofMinutes(2);
 
+    /**
+     * Profit responses per shop + cache generation + endpoint + range (docs/modules/PROFIT.md §6.3).
+     * An expense write bumps the shop's generation, so its old entries are never read again.
+     */
+    public static final String PROFIT = "profit";
+    public static final Duration PROFIT_TTL = Duration.ofMinutes(2);
+
     @Bean
     CacheManagerCustomizer<CaffeineCacheManager> perCacheSettings() {
         return cacheManager -> {
@@ -55,6 +62,10 @@ public class CacheConfig {
             // Time-based only: no eviction on writes; analytics may be up to 2 minutes behind.
             cacheManager.registerCustomCache(ANALYTICS, Caffeine.newBuilder()
                     .expireAfterWrite(ANALYTICS_TTL)
+                    .maximumSize(5_000)
+                    .build());
+            cacheManager.registerCustomCache(PROFIT, Caffeine.newBuilder()
+                    .expireAfterWrite(PROFIT_TTL)
                     .maximumSize(5_000)
                     .build());
             cacheManager.registerCustomCache(STAFF_PERMISSION_CATALOG, Caffeine.newBuilder()

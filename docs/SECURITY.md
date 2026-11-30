@@ -203,6 +203,8 @@ moderator extra rights without inventing a new role.
 | `COD_VIEW` | See courier COD payouts and settlements (`modules/COD.md`) |
 | `COD_MANAGE` | Create settlements, record courier payments, disputes |
 | `REPORT_VIEW` | Money totals on the dashboard, cost prices |
+| `PROFIT_VIEW` | See profit, product margins and expenses, including cost prices (`modules/PROFIT.md`) |
+| `EXPENSE_MANAGE` | Create, edit and archive expenses |
 
 ### Default permissions per role
 
@@ -228,6 +230,8 @@ moderator extra rights without inventing a new role.
 | `COD_VIEW`      | ✓ | | | ✓ |
 | `COD_MANAGE`    | ✓ | | | ✓ |
 | `REPORT_VIEW`   | ✓ | | | ✓ |
+| `PROFIT_VIEW`   | ✓ | | | ✓ |
+| `EXPENSE_MANAGE` | ✓ | | | ✓ |
 
 Rules:
 - `SHOP_OWNER` always has **all** shop permissions; they cannot be removed. Exactly one owner per shop.

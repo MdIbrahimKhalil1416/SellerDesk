@@ -35,6 +35,12 @@ public class ReturnItem {
     /** Poisha, snapshot (shows what a damaged unit was worth). */
     private long unitPrice;
 
+    /**
+     * Poisha, copied from the order item's cost snapshot when the return is created
+     * (docs/modules/PROFIT.md §3.2). {@code null} = unknown (also on returns older than this field).
+     */
+    private Long unitCost;
+
     /** Units coming back; taken from the order item's {@code returnableQuantity} at create. */
     private int expectedQuantity;
 
@@ -55,6 +61,7 @@ public class ReturnItem {
         c.productName = productName;
         c.variantName = variantName;
         c.unitPrice = unitPrice;
+        c.unitCost = unitCost;
         c.expectedQuantity = expectedQuantity;
         c.restockableQuantity = restockableQuantity;
         c.damagedQuantity = damagedQuantity;

@@ -491,6 +491,47 @@ ANALYTICS_TIMEOUT` (a pipeline took more than 5 s: try a shorter range).
 
 ---
 
+## 9c. Expenses and profit
+
+Full design: `modules/PROFIT.md`. Permissions **`PROFIT_VIEW`** (profit, margins, expense lists) and
+**`EXPENSE_MANAGE`** (expense writes), both owner and accountant by default. Money in integer poisha
+(profit is signed: a loss is negative); margins in basis points (10000 = 100 %), `null` without
+revenue. Another shop's expense id → `404 NOT_FOUND` (never `403`); a `shopId` in a body or query is
+ignored. `PLATFORM_ADMIN` → `403`.
+
+**Expenses**
+
+| Method | Path | Auth | Request → Response |
+|--------|------|------|--------------------|
+| POST | `/expenses` | `EXPENSE_MANAGE` | `{requestId (UUID), category (ADS\|PACKAGING\|SALARY\|RENT\|UTILITIES\|OTHER), amount (1–1000000000), expenseDate (YYYY-MM-DD, Dhaka day, not in the future, not before 2020-01-01), note? (≤ 500, required for OTHER)}` → `201 ExpenseResponse`. Same `requestId` + same body → `200` with the first expense; different body → `409 REQUEST_ID_REUSED` |
+| GET | `/expenses` | `PROFIT_VIEW` or `EXPENSE_MANAGE` | `?from&to (Dhaka days, inclusive, on expenseDate)&category&archived=false (default)\|true\|all&page=0&size=20 (≤100)` → `{content: [ExpenseResponse], page, size, totalElements, totalPages, totalAmount}`, `expenseDate` desc then id desc; `totalAmount` = sum of the whole filter |
+| GET | `/expenses/{id}` | `PROFIT_VIEW` or `EXPENSE_MANAGE` | → `ExpenseResponse` |
+| PATCH | `/expenses/{id}` | `EXPENSE_MANAGE` | `{category?, amount?, expenseDate?, note? ("" clears), version}` → `ExpenseResponse`. Archived → `409 EXPENSE_ARCHIVED`; stale version → `409 CONCURRENT_MODIFICATION` |
+| POST | `/expenses/{id}/archive` | `EXPENSE_MANAGE` | → `ExpenseResponse` (`archived: true`); out of every total. Already archived → `200`, no change |
+
+`ExpenseResponse {id, category, amount, expenseDate, note, archived, archivedAt, archivedByName,
+createdByName, createdAt, updatedByName, updatedAt, version}`. Unknown `category` or a decimal
+`amount` → `400 MALFORMED_REQUEST`.
+
+**Profit** (all `GET`, `PROFIT_VIEW`; range rules as in §9b: `from`/`to` both or neither, default the
+last 30 days, `to` not in the future, at most 366 days; cached per shop for 2 minutes, an expense write
+refreshes that shop at once)
+
+| Path | Query | Response |
+|------|-------|----------|
+| `/profit/summary` | `from, to` | `{from, to, computedAt, partial, revenue, costOfGoods, grossProfit, grossMarginBasisPoints, courierCharges, codFees, returnFees, damagedCost, missingCost, expenses, netProfit, includedOrders, excludedOrders{count, revenue, costUnknown{count, revenue}, feesUnknown{count, revenue}}, includedReturns, excludedReturns{count, lossNotEntered, costUnknown}, pendingReturns, afterDeliveryReturns{count, units}}`. Revenue, cost of goods and courier fees: orders delivered in the range whose item costs and courier fees are known; return losses by receive date; expenses by expense date |
+| `/profit/products` | `from, to, level=product\|variant, sort=grossProfit\|revenue\|margin, limit (1–50, default 20)` | `{level, sort, rows[{productId, variantId?, name, variantName?, sku?, quantity, revenue, cost, grossProfit, marginBasisPoints}], uncosted[{productId, variantId?, name, variantName?, sku?, excludedUnits, excludedRevenue}]}`: costed orders delivered in the range; revenue = line totals before the order discount |
+| `/profit/expenses-by-category` | `from, to` | `{categories[{category, total, count}] (all six), total, count}`; archived expenses not counted |
+| `/profit/excluded-orders` | `from, to, reason=COST_UNKNOWN\|FEES_UNKNOWN, page, size (≤100)` | page of `{orderId, orderNumber, deliveredAt, total, reasons[]}`, newest delivery first |
+
+Errors: `400 VALIDATION_FAILED`, `403 FORBIDDEN`, `401`, `503 PROFIT_TIMEOUT` (a pipeline took more than
+5 s: try a shorter range).
+
+Order and return items carry `unitCost` (the variant's cost price when the item was added) only for
+users with `REPORT_VIEW`, and only when it is known.
+
+---
+
 ## 9. Dashboard
 
 | Method | Path | Auth | Request → Response |

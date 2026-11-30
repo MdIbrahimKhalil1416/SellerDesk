@@ -31,7 +31,9 @@ public enum Permission {
     COD_VIEW("See courier COD payouts and settlements"),
     COD_MANAGE("Create settlements, record courier payments, disputes"),
     ANALYTICS_VIEW("See sales, products, returns and courier analytics"),
-    REPORT_VIEW("Money totals on the dashboard, cost prices");
+    REPORT_VIEW("Money totals on the dashboard, cost prices"),
+    PROFIT_VIEW("See profit, product margins and expenses (includes cost prices)"),
+    EXPENSE_MANAGE("Create, edit and archive expenses");
 
     private final String description;
 

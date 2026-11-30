@@ -44,10 +44,15 @@ public record ReturnResponse(
     public record Customer(String id, String name, String phone) {
     }
 
-    /** The three condition counts are {@code null} until the return is received. */
+    /**
+     * The three condition counts are {@code null} until the return is received. {@code unitCost} only
+     * with {@code REPORT_VIEW} and left out when unknown (docs/modules/PROFIT.md §3.4).
+     */
     public record Item(String productId, String variantId, String sku, String productName, String variantName,
                        long unitPrice, int expectedQuantity, Integer restockableQuantity, Integer damagedQuantity,
-                       Integer missingQuantity) {
+                       Integer missingQuantity,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       Long unitCost) {
     }
 
     public record Actor(String id, String name) {

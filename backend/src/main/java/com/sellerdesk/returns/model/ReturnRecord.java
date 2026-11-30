@@ -41,7 +41,12 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
         @CompoundIndex(name = "shopId_requestId", def = "{'shopId': 1, 'requestId': 1}", unique = true,
                 partialFilter = "{'requestId': {'$exists': true}}"),
         @CompoundIndex(name = "shopId_reason_createdAt_id", def = "{'shopId': 1, 'reason': 1, 'createdAt': -1, '_id': -1}"),
-        @CompoundIndex(name = "shopId_customerId_createdAt", def = "{'shopId': 1, 'customerId': 1, 'createdAt': -1}")
+        @CompoundIndex(name = "shopId_customerId_createdAt", def = "{'shopId': 1, 'customerId': 1, 'createdAt': -1}"),
+        // Profit: return losses by loss date (docs/modules/PROFIT.md §5.2).
+        @CompoundIndex(name = "shopId_receivedAt", def = "{'shopId': 1, 'receivedAt': 1}",
+                partialFilter = "{'receivedAt': {'$exists': true}}"),
+        @CompoundIndex(name = "shopId_closedAt", def = "{'shopId': 1, 'closedAt': 1}",
+                partialFilter = "{'closedAt': {'$exists': true}}")
 })
 public class ReturnRecord extends AuditableDocument {
 

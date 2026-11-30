@@ -19,10 +19,11 @@ public class ReturnMapper {
     private final CurrentUser currentUser;
 
     public ReturnResponse toResponse(ReturnRecord r) {
+        boolean showCost = currentUser.hasPermission(Permission.REPORT_VIEW);
         List<ReturnResponse.Item> items = r.getItems().stream()
                 .map(i -> new ReturnResponse.Item(i.getProductId(), i.getVariantId(), i.getSku(), i.getProductName(),
                         i.getVariantName(), i.getUnitPrice(), i.getExpectedQuantity(), i.getRestockableQuantity(),
-                        i.getDamagedQuantity(), i.getMissingQuantity()))
+                        i.getDamagedQuantity(), i.getMissingQuantity(), showCost ? i.getUnitCost() : null))
                 .toList();
         long damagedValue = r.getItems().stream()
                 .mapToLong(i -> i.getDamagedQuantity() == null ? 0 : i.getDamagedQuantity() * i.getUnitPrice())

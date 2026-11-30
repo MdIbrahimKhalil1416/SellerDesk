@@ -39,6 +39,14 @@ public class OrderItem {
     private long lineTotal;
 
     /**
+     * Poisha: the variant's {@code costPrice} when the item was added (docs/modules/PROFIT.md §3), a
+     * snapshot like {@link #unitPrice}. {@code null} = unknown: the variant had no cost price, or the
+     * order is older than this field (then it is missing in MongoDB, which reads as {@code null}).
+     * Never treated as 0.
+     */
+    private Long unitCost;
+
+    /**
      * Set by the old {@code POST /orders/{id}/return}: was this item put back on the shelf?
      * {@code null} otherwise. Returns made through the Returns module keep the detail on the return.
      */

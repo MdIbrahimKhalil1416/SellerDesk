@@ -117,7 +117,7 @@ class OrderServiceTest {
     }
 
     private static OrderableVariant variant(long price, boolean active, ProductStatus status) {
-        return new OrderableVariant(PRODUCT, "Cotton Tee", status, VARIANT, "TEE-M", "Red / M", price, active);
+        return new OrderableVariant(PRODUCT, "Cotton Tee", status, VARIANT, "TEE-M", "Red / M", price, 30_000L, active);
     }
 
     private static CreateOrderRequest request(List<OrderItemRequest> items, Long deliveryCharge, Long discount, Long advance) {
@@ -177,6 +177,29 @@ class OrderServiceTest {
             assertThat(saved.getValue().getItems().get(0).getUnitPrice()).isEqualTo(40_000);
             assertThat(saved.getValue().getDeliveryCharge()).isZero();
             assertThat(saved.getValue().getTotal()).isEqualTo(80_000);
+            // A price typed on the order never changes the cost snapshot (docs/modules/PROFIT.md §3).
+            assertThat(saved.getValue().getItems().get(0).getUnitCost()).isEqualTo(30_000L);
+        }
+
+        @Test
+        void unitCostIsTheVariantsCostPriceOrUnknownNeverZero() {
+            service.create(request(twoOf(null), null, null, null));
+            ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+            verify(orderRepository).insert(saved.capture());
+            assertThat(saved.getValue().getItems().get(0).getUnitCost()).isEqualTo(30_000L);
+
+            // No costPrice on the variant → unknown (null), not 0.
+            when(productService.resolveForOrder(anyList())).thenReturn(Map.of(VARIANT,
+                    new OrderableVariant(PRODUCT, "Cotton Tee", ProductStatus.ACTIVE, VARIANT, "TEE-M", "Red / M", 45_000, null, true)));
+            service.create(request(twoOf(null), null, null, null));
+            // costPrice 0 → a real, known cost of 0.
+            when(productService.resolveForOrder(anyList())).thenReturn(Map.of(VARIANT,
+                    new OrderableVariant(PRODUCT, "Cotton Tee", ProductStatus.ACTIVE, VARIANT, "TEE-M", "Red / M", 45_000, 0L, true)));
+            service.create(request(twoOf(null), null, null, null));
+            ArgumentCaptor<Order> all = ArgumentCaptor.forClass(Order.class);
+            verify(orderRepository, org.mockito.Mockito.times(3)).insert(all.capture());
+            assertThat(all.getAllValues().get(1).getItems().get(0).getUnitCost()).isNull();
+            assertThat(all.getAllValues().get(2).getItems().get(0).getUnitCost()).isZero();
         }
 
         @Test

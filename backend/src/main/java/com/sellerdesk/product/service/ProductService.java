@@ -147,7 +147,8 @@ public class ProductService {
             for (Variant v : product.getVariants()) {
                 if (wanted.contains(v.getVariantId())) {
                     found.put(v.getVariantId(), new OrderableVariant(product.getId(), product.getName(),
-                            product.getStatus(), v.getVariantId(), v.getSku(), v.getName(), v.getPrice(), v.isActive()));
+                            product.getStatus(), v.getVariantId(), v.getSku(), v.getName(), v.getPrice(),
+                            v.getCostPrice(), v.isActive()));
                 }
             }
         }

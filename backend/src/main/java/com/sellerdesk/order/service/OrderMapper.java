@@ -2,6 +2,7 @@ package com.sellerdesk.order.service;
 
 import com.sellerdesk.common.dto.AddressDto;
 import com.sellerdesk.common.security.CurrentUser;
+import com.sellerdesk.common.security.Permission;
 import com.sellerdesk.order.dto.OrderResponse;
 import com.sellerdesk.order.dto.OrderSummary;
 import com.sellerdesk.order.model.Order;
@@ -24,7 +25,8 @@ public class OrderMapper {
      *                  see stock or the order is no longer {@code PENDING}
      */
     public OrderResponse toResponse(Order o, Map<String, Integer> available) {
-        List<OrderResponse.Item> items = o.getItems().stream().map(i -> toItem(i, available)).toList();
+        boolean showCost = currentUser.hasPermission(Permission.REPORT_VIEW);
+        List<OrderResponse.Item> items = o.getItems().stream().map(i -> toItem(i, available, showCost)).toList();
         List<OrderResponse.StatusChange> history = o.getStatusHistory().stream()
                 .map(h -> new OrderResponse.StatusChange(h.from(), h.to(), h.at(),
                         new OrderResponse.Actor(h.by(), h.byName()), h.note()))
@@ -59,10 +61,11 @@ public class OrderMapper {
                 .toList();
     }
 
-    private static OrderResponse.Item toItem(OrderItem i, Map<String, Integer> available) {
+    /** @param showCost the cost snapshot is a cost price: only with {@code REPORT_VIEW} (docs/modules/PROFIT.md §3.4) */
+    private static OrderResponse.Item toItem(OrderItem i, Map<String, Integer> available, boolean showCost) {
         return new OrderResponse.Item(i.getProductId(), i.getVariantId(), i.getSku(), i.getProductName(),
                 i.getVariantName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal(), i.getReturnedRestocked(),
                 i.effectiveReturnableQuantity(),
-                available.get(i.getVariantId()));
+                available.get(i.getVariantId()), showCost ? i.getUnitCost() : null);
     }
 }

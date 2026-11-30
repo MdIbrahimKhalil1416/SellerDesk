@@ -657,7 +657,7 @@ public class OrderService {
         Order o = load(currentUser.shopId(), orderId);
         List<OrderForReturn.Item> items = o.getItems().stream()
                 .map(i -> new OrderForReturn.Item(i.getProductId(), i.getVariantId(), i.getSku(), i.getProductName(),
-                        i.getVariantName(), i.getUnitPrice(), i.getQuantity(), i.effectiveReturnableQuantity()))
+                        i.getVariantName(), i.getUnitPrice(), i.getUnitCost(), i.getQuantity(), i.effectiveReturnableQuantity()))
                 .toList();
         return new OrderForReturn(o.getId(), o.displayNumber(), o.getOrderNumber(), o.getStatus(), o.getCustomerId(),
                 o.getCustomer().name(), o.getCustomer().phone(), items);
@@ -932,6 +932,7 @@ public class OrderService {
                 item.setProductName(old.getProductName());
                 item.setVariantName(old.getVariantName());
                 item.setUnitPrice(line.unitPrice() != null ? line.unitPrice() : old.getUnitPrice());
+                item.setUnitCost(old.getUnitCost());
             } else {
                 OrderableVariant v = variants.get(line.variantId());
                 item.setProductId(v.productId());
@@ -940,6 +941,7 @@ public class OrderService {
                 item.setProductName(v.productName());
                 item.setVariantName(v.variantName());
                 item.setUnitPrice(line.unitPrice() != null ? line.unitPrice() : v.price());
+                item.setUnitCost(v.costPrice());
             }
             item.setQuantity(line.quantity());
             // Nothing can be returned before the order ships, so every unit is still returnable.

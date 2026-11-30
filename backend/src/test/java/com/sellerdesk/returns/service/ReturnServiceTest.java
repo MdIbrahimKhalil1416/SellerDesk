@@ -97,8 +97,8 @@ class ReturnServiceTest {
     private void orderIs(OrderStatus status, int returnable) {
         when(orderService.forReturn(ORDER)).thenReturn(new OrderForReturn(ORDER, "SD-7", 7, status,
                 new ObjectId().toHexString(), "Rahim", "01712345678", List.of(
-                new OrderForReturn.Item(new ObjectId().toHexString(), GOOD, "TEE-M", "Tee", "M", 50_000, 3, returnable),
-                new OrderForReturn.Item(new ObjectId().toHexString(), TORN, "CAP-1", "Cap", "One", 20_000, 1, 1))));
+                new OrderForReturn.Item(new ObjectId().toHexString(), GOOD, "TEE-M", "Tee", "M", 50_000, 30_000L, 3, returnable),
+                new OrderForReturn.Item(new ObjectId().toHexString(), TORN, "CAP-1", "Cap", "One", 20_000, null, 1, 1))));
     }
 
     private static CreateReturnRequest create(ReturnReason reason, String notes, CreateReturnRequest.Line... lines) {

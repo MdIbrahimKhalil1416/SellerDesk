@@ -39,7 +39,8 @@ public enum Role {
             RETURN_VIEW,
             COD_VIEW, COD_MANAGE,
             ANALYTICS_VIEW,
-            REPORT_VIEW));
+            REPORT_VIEW,
+            PROFIT_VIEW, EXPENSE_MANAGE));
 
     private final Set<Permission> defaults;
 

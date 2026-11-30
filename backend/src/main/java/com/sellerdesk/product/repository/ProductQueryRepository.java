@@ -114,7 +114,7 @@ public class ProductQueryRepository {
         List<org.bson.types.ObjectId> ids = variantIds.stream().map(org.bson.types.ObjectId::new).toList();
         Query query = new Query(TenantCriteria.of(shopId).and("variants.variantId").in(ids));
         query.fields().include("name", "status", "variants.variantId", "variants.sku", "variants.name",
-                "variants.price", "variants.active");
+                "variants.price", "variants.costPrice", "variants.active");
         return mongoTemplate.find(query, Product.class);
     }
 

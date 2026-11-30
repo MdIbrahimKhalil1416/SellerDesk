@@ -13,9 +13,12 @@ import java.util.List;
 public record OrderForReturn(String orderId, String orderNumber, long number, OrderStatus status, String customerId,
                              String customerName, String customerPhone, List<Item> items) {
 
-    /** @param returnableQuantity units that can still be returned */
+    /**
+     * @param unitCost           the order item's cost snapshot; {@code null} = unknown
+     * @param returnableQuantity units that can still be returned
+     */
     public record Item(String productId, String variantId, String sku, String productName, String variantName,
-                       long unitPrice, int quantity, int returnableQuantity) {
+                       long unitPrice, Long unitCost, int quantity, int returnableQuantity) {
     }
 
     public java.util.Optional<Item> item(String variantId) {

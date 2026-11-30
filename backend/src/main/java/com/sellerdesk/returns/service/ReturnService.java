@@ -579,6 +579,7 @@ public class ReturnService implements ReturnHandler {
             item.setProductName(o.productName());
             item.setVariantName(o.variantName());
             item.setUnitPrice(o.unitPrice());
+            item.setUnitCost(o.unitCost());
             item.setExpectedQuantity(claim.quantity());
             items.add(item);
         }

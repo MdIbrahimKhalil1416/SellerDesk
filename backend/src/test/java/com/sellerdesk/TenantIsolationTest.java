@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * register → email code → verify flow with unique emails. The database is wiped before each test
  * by {@link MongoIntegrationTestBase}.
  *
- * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod, notification, analytics, invoice)</h2>
+ * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod, notification, analytics, invoice, expense, profit)</h2>
  * Every new module <b>must</b> add a {@code @Nested} class at the bottom of this file, following
  * the template in {@link CrossTenantById}:
  * <ol>
@@ -1569,6 +1569,130 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
             String text = com.sellerdesk.invoice.service.PdfTestSupport.text(pdf);
             assertThat(text).contains(shopA.shopName(), "Alpha Saree")
                     .doesNotContain(shopB.shopName()).doesNotContain("Beta Kurta");
+        }
+    }
+
+    @Nested
+    class Expenses {
+
+        private String expenseOfB;
+
+        private String createExpense(TestOwner owner, String requestId, String extra) throws Exception {
+            String body = mockMvc.perform(post("/api/v1/expenses").header("Authorization", owner.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(("{\"requestId\":\"%s\",\"category\":\"RENT\",\"amount\":20000,"
+                                    + "\"expenseDate\":\"2026-11-30\"%s}").formatted(requestId, extra)))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            return com.jayway.jsonpath.JsonPath.read(body, "$.id");
+        }
+
+        @BeforeEach
+        void shopBHasAnExpense() throws Exception {
+            expenseOfB = createExpense(shopB, java.util.UUID.randomUUID().toString(), "");
+        }
+
+        @Test
+        void anotherShopsExpenseIsNotFoundOnEveryIdEndpointAndNothingChanges() throws Exception {
+            org.bson.Document before = document(expenseOfB);
+            assertHiddenFromOtherShop("/api/v1/expenses/" + expenseOfB);
+            assertNotFoundForA(patch("/api/v1/expenses/{id}", expenseOfB).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"amount\":1,\"version\":0}"));
+            assertNotFoundForA(post("/api/v1/expenses/{id}/archive", expenseOfB));
+            assertThat(document(expenseOfB)).isEqualTo(before);
+        }
+
+        @Test
+        void listsShowOnlyOwnExpenses() throws Exception {
+            String expenseOfA = createExpense(shopA, java.util.UUID.randomUUID().toString(), "");
+            for (String query : List.of("", "?archived=all", "?category=RENT", "?from=2026-11-01&to=2026-11-30")) {
+                String found = body(get("/api/v1/expenses" + query).header("Authorization", shopA.bearer()));
+                assertThat(found).as(query).contains(expenseOfA).doesNotContain(expenseOfB)
+                        .contains("\"totalElements\":1").contains("\"totalAmount\":20000");
+            }
+        }
+
+        @Test
+        void shopIdInTheBodyIsIgnoredAndTheOtherShopsRequestIdDoesNotBlockA() throws Exception {
+            String bRequestId = document(expenseOfB).getString("requestId");
+            String expenseOfA = createExpense(shopA, bRequestId, ",\"shopId\":\"%s\"".formatted(shopB.shopId()));
+            assertThat(expenseOfA).isNotEqualTo(expenseOfB);
+            assertThat(document(expenseOfA).get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopA.shopId()));
+            assertThat(document(expenseOfB).get("shopId")).isEqualTo(new org.bson.types.ObjectId(shopB.shopId()));
+        }
+
+        private void assertNotFoundForA(MockHttpServletRequestBuilder request) throws Exception {
+            String responseBody = mockMvc.perform(request.header("Authorization", shopA.bearer()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(responseBody).doesNotContain(shopB.shopId());
+        }
+
+        private org.bson.Document document(String id) {
+            return mongoTemplate.findById(new org.bson.types.ObjectId(id), org.bson.Document.class, "expenses");
+        }
+    }
+
+    @Nested
+    class Profit {
+
+        private static final String NOV = "from=2026-11-01&to=2026-11-30";
+
+        @BeforeEach
+        void bothShopsHaveTheWorkedExample() {
+            new com.sellerdesk.profit.ProfitSeed(mongoTemplate, shopA.shopId(), 1).seed();
+            // B: the same orders, returns and expenses on the same days, every amount ten times bigger.
+            new com.sellerdesk.profit.ProfitSeed(mongoTemplate, shopB.shopId(), 10).seed();
+        }
+
+        private long number(TestOwner owner, String path, String jsonPath) throws Exception {
+            return ((Number) com.jayway.jsonpath.JsonPath.read(
+                    body(get("/api/v1/profit/" + path).header("Authorization", owner.bearer())), jsonPath)).longValue();
+        }
+
+        @Test
+        void eachShopSeesExactlyItsOwnNumbersOnEveryEndpoint() throws Exception {
+            // A first, then B with the same range: B must not get A's cached answer (and the other way round).
+            assertThat(number(shopA, "summary?" + NOV, "$.netProfit")).isEqualTo(24_570);
+            assertThat(number(shopB, "summary?" + NOV, "$.netProfit")).isEqualTo(245_700);
+            assertThat(number(shopA, "summary?" + NOV, "$.netProfit")).isEqualTo(24_570);
+
+            assertThat(number(shopA, "summary?" + NOV, "$.revenue")).isEqualTo(343_000);
+            assertThat(number(shopA, "summary?" + NOV, "$.includedOrders")).isEqualTo(3);
+            assertThat(number(shopA, "summary?" + NOV, "$.pendingReturns")).isEqualTo(1);
+            assertThat(number(shopA, "products?" + NOV, "$.rows[0].revenue")).isEqualTo(300_000);
+            assertThat(number(shopB, "products?" + NOV, "$.rows[0].revenue")).isEqualTo(3_000_000);
+            assertThat(number(shopA, "expenses-by-category?" + NOV, "$.total")).isEqualTo(55_000);
+            assertThat(number(shopB, "expenses-by-category?" + NOV, "$.total")).isEqualTo(550_000);
+            assertThat(number(shopA, "excluded-orders?" + NOV, "$.totalElements")).isEqualTo(2);
+            assertThat(number(shopA, "excluded-orders?" + NOV, "$.content[0].total")).isEqualTo(56_000);
+        }
+
+        @Test
+        void anExpenseWriteInAOnlyRefreshesA() throws Exception {
+            assertThat(number(shopA, "summary?" + NOV, "$.expenses")).isEqualTo(55_000);
+            assertThat(number(shopB, "summary?" + NOV, "$.expenses")).isEqualTo(550_000);
+            // Changed behind the API's back in B: B keeps its cached number (time-only for B)...
+            mongoTemplate.getCollection("expenses").updateMany(
+                    new org.bson.Document("shopId", new org.bson.types.ObjectId(shopB.shopId())).append("category", "ADS"),
+                    new org.bson.Document("$set", new org.bson.Document("amount", 0L)));
+            // ...even after A records an expense, which refreshes A at once.
+            mockMvc.perform(post("/api/v1/expenses").header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"requestId\":\"%s\",\"category\":\"ADS\",\"amount\":1000,\"expenseDate\":\"2026-11-02\"}"
+                                    .formatted(java.util.UUID.randomUUID())))
+                    .andExpect(status().isCreated());
+            assertThat(number(shopA, "summary?" + NOV, "$.expenses")).isEqualTo(56_000);
+            assertThat(number(shopB, "summary?" + NOV, "$.expenses")).isEqualTo(550_000);
+        }
+
+        @Test
+        void aShopIdInTheQueryIsIgnored() throws Exception {
+            String json = body(get("/api/v1/profit/summary?" + NOV + "&shopId=" + shopB.shopId())
+                    .header("Authorization", shopA.bearer()));
+            assertThat(((Number) com.jayway.jsonpath.JsonPath.read(json, "$.netProfit")).longValue()).isEqualTo(24_570);
+            assertThat(json).doesNotContain(shopB.shopId());
         }
     }
 
