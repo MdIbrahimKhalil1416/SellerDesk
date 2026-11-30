@@ -1,3 +1,6 @@
+import { Card, CardBody, CardHeader, DescriptionList } from '../../components/ui/Card'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { StatusPill } from '../../components/ui/StatusPill'
 import { useAuth } from '../auth/authContext'
 
 const UPCOMING = [
@@ -10,44 +13,42 @@ export function DashboardPage() {
   const { user, shop } = useAuth()
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-sm sm:p-8">
-        <p className="text-sm text-indigo-100">Welcome back</p>
-        <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">{user?.name}</h1>
-        <p className="mt-2 text-indigo-100">
-          {shop ? (
+    <div className="space-y-5">
+      <PageHeader
+        title={`Welcome back, ${user?.name ?? ''}`}
+        description={
+          shop ? (
             <>
-              You are managing <span className="font-semibold text-white">{shop.name}</span>.
+              You are managing <span className="font-medium text-fg">{shop.name}</span>.
             </>
           ) : (
             'Your account has no shop.'
-          )}
-        </p>
-      </section>
+          )
+        }
+        className="mb-0"
+      />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {UPCOMING.map((card) => (
-          <div key={card.title} className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-slate-900">{card.title}</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Coming soon</span>
-            </div>
-            <p className="mt-2 text-sm text-slate-600">{card.text}</p>
-          </div>
+          <Card key={card.title}>
+            <CardHeader title={card.title} actions={<StatusPill>Coming soon</StatusPill>} />
+            <CardBody className="pt-1 text-[13px] text-fg-muted">{card.text}</CardBody>
+          </Card>
         ))}
-      </section>
+      </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
-        <h2 className="mb-2 font-semibold text-slate-900">Your account</h2>
-        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
-          <dt className="text-slate-500">Email</dt>
-          <dd className="break-all">{user?.email}</dd>
-          <dt className="text-slate-500">Role</dt>
-          <dd>{user?.role}</dd>
-          <dt className="text-slate-500">Shop status</dt>
-          <dd>{shop?.status ?? '-'}</dd>
-        </dl>
-      </section>
+      <Card>
+        <CardHeader title="Your account" divider />
+        <CardBody>
+          <DescriptionList
+            items={[
+              { label: 'Email', value: <span className="break-all">{user?.email}</span> },
+              { label: 'Role', value: user?.role },
+              { label: 'Shop status', value: shop?.status ?? '-' },
+            ]}
+          />
+        </CardBody>
+      </Card>
     </div>
   )
 }
