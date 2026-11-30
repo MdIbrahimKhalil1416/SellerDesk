@@ -47,6 +47,7 @@ import com.sellerdesk.shop.service.ShopSettingsLookup;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -559,6 +560,37 @@ public class OrderService {
                 queryRepository.countReached(shopId, OrderStatus.DELIVERED, from, to),
                 queryRepository.countReached(shopId, OrderStatus.RETURNED, from, to),
                 queryRepository.countReached(shopId, OrderStatus.CANCELLED, from, to));
+    }
+
+    // ==== Documents (docs/modules/INVOICE.md §5.1) ===========================================
+
+    /**
+     * The orders to print, by id, for the current shop only. Unknown, malformed and other shops'
+     * ids are simply not in the map (the caller turns them into one 404). One query.
+     */
+    public Map<String, OrderForDocument> forDocuments(Collection<String> orderIds) {
+        String shopId = currentUser.shopId();
+        List<String> valid = orderIds.stream().filter(id -> id != null && ObjectId.isValid(id)).distinct().toList();
+        Map<String, OrderForDocument> result = new HashMap<>();
+        if (valid.isEmpty()) {
+            return result;
+        }
+        for (Order o : orderRepository.findByShopIdAndIdIn(shopId, valid)) {
+            result.put(o.getId(), toDocument(o));
+        }
+        return result;
+    }
+
+    private static OrderForDocument toDocument(Order o) {
+        List<OrderForDocument.Item> items = o.getItems().stream()
+                .map(i -> new OrderForDocument.Item(i.getProductName(), i.getVariantName(), i.getSku(), i.getQuantity(),
+                        i.getUnitPrice(), i.getLineTotal()))
+                .toList();
+        Shipping shipping = o.getShipping();
+        return new OrderForDocument(o.getId(), o.displayNumber(), o.getStatus(), o.getCreatedAt(), o.getCustomer().name(),
+                o.getCustomer().phone(), o.getCustomer().address(), items, o.getSubtotal(), o.getDiscount(),
+                o.getDeliveryCharge(), o.getTotal(), o.getAdvancePaid(), o.getCodAmount(),
+                shipping == null ? null : shipping.courierName(), shipping == null ? null : shipping.trackingId());
     }
 
     // ==== Courier (docs/modules/COURIER.md §5) =============================================

@@ -1,0 +1,4 @@
+# Fonts and PDFs are binary: Git must never convert line endings in them.
+*.ttf binary
+*.otf binary
+*.pdf binary

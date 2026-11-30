@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * register → email code → verify flow with unique emails. The database is wiped before each test
  * by {@link MongoIntegrationTestBase}.
  *
- * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod, notification)</h2>
+ * <h2>Adding a new tenant-owned module (staff, product, inventory, customer, order, courier, returns, cod, notification, analytics, invoice)</h2>
  * Every new module <b>must</b> add a {@code @Nested} class at the bottom of this file, following
  * the template in {@link CrossTenantById}:
  * <ol>
@@ -1519,6 +1519,56 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
                     .header("Authorization", shopA.bearer()));
             assertThat(((Number) com.jayway.jsonpath.JsonPath.read(json, "$.totals.sales")).longValue()).isEqualTo(560_000);
             assertThat(json).doesNotContain(shopB.shopId());
+        }
+    }
+
+    @Nested
+    class Invoices {
+
+        private String orderOfA;
+        private String orderOfB;
+
+        @BeforeEach
+        void bothShopsHaveAnOrder() throws Exception {
+            com.sellerdesk.order.OrderTestApi orders = new com.sellerdesk.order.OrderTestApi(mockMvc);
+            ProductTestApi products = new ProductTestApi(mockMvc);
+            com.sellerdesk.inventory.InventoryTestApi inventory = new com.sellerdesk.inventory.InventoryTestApi(mockMvc);
+            String variantOfA = ProductTestApi.variantId(products.createOk(shopA.bearer(), "Alpha Saree", "A-SAREE-1"), 0);
+            String variantOfB = ProductTestApi.variantId(products.createOk(shopB.bearer(), "Beta Kurta", "B-KURTA-1"), 0);
+            inventory.restockOk(shopA.bearer(), variantOfA, 5);
+            inventory.restockOk(shopB.bearer(), variantOfB, 5);
+            orderOfA = orders.createOrder(shopA.bearer(), variantOfA, 1);
+            orderOfB = orders.createOrder(shopB.bearer(), variantOfB, 1);
+        }
+
+        @Test
+        void anotherShopsOrderIsNotFoundForEveryDocument() throws Exception {
+            assertHiddenFromOtherShop("/api/v1/orders/" + orderOfB + "/invoice");
+            assertHiddenFromOtherShop("/api/v1/orders/" + orderOfB + "/packing-slip");
+        }
+
+        @Test
+        void bulkWithAnotherShopsOrderIs404AndPrintsNothing() throws Exception {
+            String body = mockMvc.perform(post("/api/v1/orders/documents").header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"type\":\"INVOICE\",\"orderIds\":[\"%s\",\"%s\"]}".formatted(orderOfA, orderOfB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                    .andExpect(jsonPath("$.fieldErrors[0].field").value("orderIds[1]"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).doesNotContain(shopB.shopId()).doesNotContain("Beta Kurta").doesNotContain("%PDF");
+        }
+
+        @Test
+        void ownPdfContainsNothingOfTheOtherShopAndAShopIdInTheBodyIsIgnored() throws Exception {
+            byte[] pdf = mockMvc.perform(post("/api/v1/orders/documents").header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"type\":\"INVOICE\",\"orderIds\":[\"%s\"],\"shopId\":\"%s\"}".formatted(orderOfA, shopB.shopId())))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray();
+            String text = com.sellerdesk.invoice.service.PdfTestSupport.text(pdf);
+            assertThat(text).contains(shopA.shopName(), "Alpha Saree")
+                    .doesNotContain(shopB.shopName()).doesNotContain("Beta Kurta");
         }
     }
 

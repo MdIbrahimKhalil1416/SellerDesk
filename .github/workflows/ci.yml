@@ -153,6 +153,10 @@ jobs:
           test "$(req "$asset")" = 200
           header Cache-Control | grep -q 'max-age=31536000'
 
+          echo "--- invoice PDFs: bundled Bangla fonts usable in this image (startup self-check)"
+          docker logs app 2>&1 | grep -q 'PDF fonts ready (Bangla shaping on)'
+          if docker logs app 2>&1 | grep -q 'PDF fonts not usable'; then echo "PDF fonts not usable in the image"; exit 1; fi
+
           echo "--- API: JSON errors, never index.html"
           test "$(req /api/v1/does-not-exist)" = 401
           jq -e '.code == "UNAUTHORIZED"' body

@@ -27,7 +27,8 @@ com.sellerdesk
 ├── product     products and variants (catalog data)
 ├── inventory   stock levels inside variants, stock movement log
 ├── customer    customer records
-└── order       order pipeline
+├── order       order pipeline
+└── invoice     invoice / packing slip PDFs (reads order and shop, stores nothing)
 ```
 
 Each module has: `controller`, `service`, `repository`, `dto`, `model`.
@@ -40,6 +41,7 @@ Each module has: `controller`, `service`, `repository`, `dto`, `model`.
 2. Allowed dependency direction (no cycles):
 
    ```
+   invoice ──► order, shop
    order ──► inventory ──► product
      │  └──► customer
      └─────► product

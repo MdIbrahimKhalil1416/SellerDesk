@@ -1,6 +1,8 @@
 package com.sellerdesk.order.repository;
 
 import com.sellerdesk.order.model.Order;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.repository.Repository;
 
@@ -15,6 +17,9 @@ import org.springframework.data.repository.Repository;
 public interface OrderRepository extends Repository<Order, String> {
 
     Optional<Order> findByIdAndShopId(String id, String shopId);
+
+    /** Several orders of one shop by id (printing, docs/modules/INVOICE.md). Unknown ids are simply missing. */
+    List<Order> findByShopIdAndIdIn(String shopId, Collection<String> ids);
 
     Optional<Order> findByShopIdAndRequestId(String shopId, String requestId);
 

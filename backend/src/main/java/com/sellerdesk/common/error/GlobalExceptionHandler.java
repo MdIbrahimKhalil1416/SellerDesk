@@ -10,6 +10,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,6 +27,10 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
  *
  * <p>Spring picks the handler whose exception type is the closest match, so the
  * {@code Exception} handler at the bottom only runs when nothing more specific matched.
+ *
+ * <p>Every error is JSON, with the {@code Content-Type} set explicitly: an endpoint that returns a
+ * PDF (docs/modules/INVOICE.md §6.2) may be called with {@code Accept: application/pdf}, and
+ * without a preset type Spring would refuse to write JSON there (406 instead of the real error).
  *
  * <p>Security errors raised inside the filter chain (missing/invalid token) never reach this
  * class; they are written by {@code RestSecurityErrorHandler} in the same format.
@@ -52,6 +57,7 @@ public class GlobalExceptionHandler {
         ResponseEntity<ApiError> response = build(ex.getStatus(), ex.getCode(), ex.getMessage(), request, ex.getFieldErrors());
         if (ex instanceof RateLimitedException rateLimited) {
             return ResponseEntity.status(response.getStatusCode())
+                    .contentType(MediaType.APPLICATION_JSON)
                     .header(HttpHeaders.RETRY_AFTER, String.valueOf(rateLimited.getRetryAfterSeconds()))
                     .body(response.getBody());
         }
@@ -168,12 +174,12 @@ public class GlobalExceptionHandler {
                 "Something went wrong. Please try again later", request.getRequestURI());
         log.error("Unexpected error [traceId={}] {} {}", body.traceId(), request.getMethod(),
                 request.getRequestURI(), ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
     private ResponseEntity<ApiError> build(HttpStatusCode status, String code, String message,
                                            HttpServletRequest request, List<ApiError.FieldError> fieldErrors) {
         ApiError body = ApiError.of(status, code, message, request.getRequestURI(), fieldErrors);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 }

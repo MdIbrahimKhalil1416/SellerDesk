@@ -1,4 +1,4 @@
-# SellerDesk — REST API (Phase 1, courier, returns, COD, notifications and analytics: Phase 2)
+# SellerDesk — REST API (Phase 1, courier, returns, COD, notifications, analytics and invoice PDFs: Phase 2)
 
 - Base path: `/api/v1`
 - JSON only. Money in **poisha** (`long`). Times in ISO-8601 UTC.
@@ -247,6 +247,36 @@ Errors: `400 VALIDATION_FAILED`, `400 MALFORMED_REQUEST`, `403 FORBIDDEN`, `404 
 `INVALID_STATUS_TRANSITION`, `ORDER_NOT_EDITABLE`, `INSUFFICIENT_STOCK`,
 `CONCURRENT_MODIFICATION`, `REQUEST_ID_REUSED`, `SHIPMENT_ACTIVE` (`ship` / `cancel` while the order is
 booked with a courier, §8).
+
+---
+
+## 7a. Invoice and packing slip PDFs
+
+Full design: `modules/INVOICE.md`. Permission **`ORDER_VIEW`**. Generated on request from the
+order snapshot, never stored; nothing changes on the server. A4, English labels, Bangla text
+(names, addresses, products) in the bundled Noto fonts, money as taka from poisha (`৳1,250.50`),
+dates in Asia/Dhaka.
+
+| Method | Path | Request → Response |
+|--------|------|--------------------|
+| GET | `/orders/{id}/invoice` | `?download=true` optional → `200 application/pdf`: shop header, customer, items, subtotal / discount / delivery / total / advance / to pay on delivery |
+| GET | `/orders/{id}/packing-slip` | `?download=true` optional → `200 application/pdf`: items, SKUs, quantities, tick boxes, delivery address; **no money at all**, no internal note |
+| POST | `/orders/documents` | `{type: INVOICE \| PACKING_SLIP, orderIds: [1–50 unique ids]}` → `200 application/pdf`, one document per order in the given order, each starting on a new page |
+
+Cancelled and returned orders print with a "CANCELLED" / "RETURNED" mark.
+
+**Headers:** `Content-Type: application/pdf`; `Content-Disposition: inline; filename="invoice-SD-1042.pdf"`
+(`attachment` with `?download=true`; bulk is always `attachment; filename="invoices-2026-11-30-1405.pdf"`
+or `packing-slips-…`); `Content-Length`; `Cache-Control: no-store` (the file holds a phone and an address).
+
+**Errors** are the usual JSON `ApiError` with `Content-Type: application/json`, also when the
+request accepts only `application/pdf` (the frontend sends `Accept: application/pdf,
+application/json` with `responseType: 'blob'` and parses an error blob as JSON):
+`400 VALIDATION_FAILED` (0 or > 50 ids, a duplicate id: `fieldErrors[orderIds[i]]`, missing
+`type`), `400 MALFORMED_REQUEST` (unknown `type`), `403 FORBIDDEN` (no `ORDER_VIEW`;
+`PLATFORM_ADMIN`), `404 NOT_FOUND` (unknown, malformed or another shop's order; in bulk
+`fieldErrors[orderIds[i]]` names each one and no PDF is sent), `503 PDF_BUSY` (more than 4 PDFs
+being generated on the server: try again in a moment).
 
 ---
 

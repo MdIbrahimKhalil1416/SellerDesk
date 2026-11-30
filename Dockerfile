@@ -41,6 +41,12 @@ RUN ./mvnw -B -q --no-transfer-progress -DskipTests package \
 # ---- Stage 3: runtime -----------------------------------------------------------------
 FROM eclipse-temurin:21-jre-alpine
 
+# Invoice PDFs (docs/modules/INVOICE.md §4.3) lay out Bangla with the JDK's font code, which on
+# Alpine needs freetype and fontconfig (and fontconfig wants at least one system font). The Temurin
+# base image installs these today; listing them here keeps PDFs working if the base image ever
+# drops them. The Bangla fonts themselves are inside the jar. No-op when already installed.
+RUN apk add --no-cache freetype fontconfig ttf-dejavu
+
 # Unprivileged user: if the app were ever compromised, the attacker is not root in the container.
 RUN addgroup -S sellerdesk && adduser -S -G sellerdesk -H -s /sbin/nologin sellerdesk
 WORKDIR /app

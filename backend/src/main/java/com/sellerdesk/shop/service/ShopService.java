@@ -157,6 +157,20 @@ public class ShopService {
                 shop.getSettings() == null ? ShopSettings.defaults() : shop.getSettings());
     }
 
+    /**
+     * The shop header of printed documents (docs/modules/INVOICE.md §5.1): the shop's current
+     * identity. {@code logoUrl} is the public HTTPS URL, or {@code null}.
+     */
+    public record DocumentHeader(String name, String phone, String email, Address address, String facebookPageUrl,
+                                 String logoUrl) {
+    }
+
+    public DocumentHeader documentHeader() {
+        Shop shop = shopRepository.findById(currentUser.shopId()).orElseThrow(ShopService::shopNotFound);
+        return new DocumentHeader(shop.getName(), shop.getPhone(), shop.getEmail(), shop.getAddress(),
+                shop.getFacebookPageUrl(), shop.getLogo() == null ? null : shop.getLogo().url());
+    }
+
     static ResourceNotFoundException shopNotFound() {
         return ResourceNotFoundException.of("Shop");
     }
