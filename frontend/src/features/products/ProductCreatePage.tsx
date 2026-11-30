@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { ArrowLeftIcon, ImageIcon } from '../../components/icons'
+import { useNavigate } from 'react-router'
+import { ImageIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { usePermissions } from '../auth/usePermissions'
@@ -10,6 +10,7 @@ import { splitCreateErrors, validateProductFields, type ProductFieldErrors, type
 import { productErrorMessage } from './productErrors'
 import { useCreateProduct } from './queries'
 import { emptyRow, toVariantRequest, validateRows, type RowErrors, type VariantRow } from './variantRows'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 /**
  * /products/new. Everything is sent in ONE request when saving; prices are converted from taka
@@ -59,24 +60,19 @@ export function ProductCreatePage() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6 pb-24">
-      <div>
-        <Link to="/products" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
-          <ArrowLeftIcon /> Products
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">New product</h1>
-      </div>
+    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-6xl space-y-5 pb-24 sm:pb-0">
+      <PageHeader back={{ to: '/products', label: 'Products' }} title="New product" className="mb-0" />
 
       {error && <Alert tone="error">{error}</Alert>}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="mb-4 font-semibold text-slate-900">Basic info</h2>
+      <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+        <h2 className="mb-4 font-semibold text-fg">Basic info</h2>
         <ProductFields value={fields} onChange={setFields} errors={fieldErrors} />
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="font-semibold text-slate-900">Variants</h2>
-        <p className="mb-4 text-sm text-slate-500">Prices in taka (৳). Stock starts at 0; add opening stock in Inventory later.</p>
+      <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+        <h2 className="font-semibold text-fg">Variants</h2>
+        <p className="mb-4 text-sm text-fg-muted">Prices in taka (৳). Stock starts at 0; add opening stock in Inventory later.</p>
         <VariantsSection
           rows={rows}
           onRowsChange={setRows}
@@ -88,14 +84,14 @@ export function ProductCreatePage() {
         />
       </section>
 
-      <section className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
+      <section className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-surface p-4 text-sm text-fg-muted">
         <ImageIcon />
         Photos can be added right after saving.
       </section>
 
       {/* Sticky on phones so the button is always reachable below a long variant list. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-6xl justify-end gap-2 px-1 sm:px-4">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
+        <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => navigate('/products')} disabled={create.isPending}>
             Cancel
           </Button>

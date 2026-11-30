@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Can } from '../../components/Can'
 import { BoxIcon, PlusIcon, SearchIcon } from '../../components/icons'
-import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
@@ -13,6 +12,11 @@ import { ProductStatusBadge } from './components/ProductStatusBadge'
 import { ProductThumb } from './components/ProductThumb'
 import { productErrorMessage } from './productErrors'
 import { useCategories, useProductList } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { TextField } from '../../components/ui/TextField'
 
 const PAGE_SIZE = 20
 
@@ -96,36 +100,34 @@ export function ProductListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Products</h1>
-          {page && <p className="text-sm text-slate-500">{page.totalElements} product{page.totalElements === 1 ? '' : 's'}</p>}
-        </div>
-        <Can permission="PRODUCT_EDIT">
-          <Button onClick={() => navigate('/products/new')}>
-            <PlusIcon /> Add product
-          </Button>
-        </Can>
-      </div>
+      <PageHeader
+        title="Products"
+        description={page ? <>{page.totalElements} product{page.totalElements === 1 ? '' : 's'}</> : undefined}
+        actions={
+          <>
+            <Can permission="PRODUCT_EDIT">
+              <Button onClick={() => navigate('/products/new')}>
+                <PlusIcon /> Add product
+              </Button>
+            </Can>
+          </>
+        }
+        className="mb-0"
+      />
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="product-search" className="sr-only">
-            Search products
-          </label>
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <SearchIcon />
-          </span>
-          <input
-            id="product-search"
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search by name or exact SKU"
-            className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-        </div>
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <TextField
+          id="product-search"
+          label="Search products"
+          hideLabel
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Search by name or exact SKU"
+          leading={<SearchIcon />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
         <Select
           label="Category"
           hideLabel
@@ -150,31 +152,38 @@ export function ProductListPage() {
       </div>
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading products" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{productErrorMessage(list.error, 'Could not load products.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={productErrorMessage(list.error, 'Could not load products.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : page && page.content.length === 0 ? (
         hasFilters ? (
-          <EmptyState title="No products match" text="Try another search or filter.">
-            <Button variant="secondary" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </EmptyState>
+          <EmptyState
+            icon={<BoxIcon />}
+            title="No products match"
+            text="Try another search or filter."
+            action={
+              <>
+                <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+                </Button>
+              </>
+            }
+          />
         ) : (
-          <EmptyState title="No products yet" text="Add your first product with its sizes, colors and prices.">
-            <Can permission="PRODUCT_EDIT">
-              <Button onClick={() => navigate('/products/new')}>
+          <EmptyState
+            icon={<BoxIcon />}
+            title="No products yet"
+            text="Add your first product with its sizes, colors and prices."
+            action={
+              <>
+                <Can permission="PRODUCT_EDIT">
+                <Button onClick={() => navigate('/products/new')}>
                 <PlusIcon /> Add product
-              </Button>
-            </Can>
-          </EmptyState>
+                </Button>
+                </Can>
+              </>
+            }
+          />
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
@@ -195,39 +204,39 @@ export function ProductListPage() {
 /** Desktop. */
 function ProductTable({ products }: { products: ProductSummary[] }) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-hidden rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Product</th>
-            <th className="px-4 py-3 font-medium">Category</th>
-            <th className="px-4 py-3 font-medium">Price</th>
-            <th className="px-4 py-3 text-right font-medium">Variants</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <Th>Product</Th>
+            <Th>Category</Th>
+            <Th>Price</Th>
+            <Th numeric>Variants</Th>
+            <Th>Status</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {products.map((p) => (
-            <tr key={p.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3">
-                <Link to={`/products/${p.id}`} className="flex items-center gap-3 font-medium text-slate-900 hover:text-indigo-600">
+            <Tr key={p.id}>
+              <Td>
+                <Link to={`/products/${p.id}`} className="flex items-center gap-3 font-medium text-fg hover:text-primary">
                   <ProductThumb url={p.coverImageUrl} size={40} />
                   <span className="min-w-0 truncate">{p.name}</span>
                 </Link>
-              </td>
-              <td className="px-4 py-3 text-slate-600">{p.category ?? <span className="text-slate-400">—</span>}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-slate-900">{formatPriceRange(p.priceRange.min, p.priceRange.max)}</td>
-              <td className="px-4 py-3 text-right text-slate-600">
+              </Td>
+              <Td className="text-fg-muted">{p.category ?? <span className="text-fg-subtle">—</span>}</Td>
+              <Td className="whitespace-nowrap text-fg">{formatPriceRange(p.priceRange.min, p.priceRange.max)}</Td>
+              <Td numeric className="text-fg-muted">
                 {p.variantCount}
-                {p.totalAvailable !== undefined && <span className="block text-xs text-slate-400">{p.totalAvailable} in stock</span>}
-              </td>
-              <td className="px-4 py-3">
+                {p.totalAvailable !== undefined && <span className="block text-xs text-fg-subtle">{p.totalAvailable} in stock</span>}
+              </Td>
+              <Td>
                 <ProductStatusBadge status={p.status} />
-              </td>
-            </tr>
+              </Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -238,17 +247,17 @@ function ProductCards({ products }: { products: ProductSummary[] }) {
     <ul className="space-y-2 md:hidden">
       {products.map((p) => (
         <li key={p.id}>
-          <Link to={`/products/${p.id}`} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 active:bg-slate-50">
+          <Link to={`/products/${p.id}`} className="flex gap-3 rounded-lg border border-border bg-surface p-3 active:bg-surface-muted">
             <ProductThumb url={p.coverImageUrl} size={64} />
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
-                <p className="truncate font-medium text-slate-900">{p.name}</p>
+                <p className="truncate font-medium text-fg">{p.name}</p>
                 <ProductStatusBadge status={p.status} />
               </div>
-              <p className="truncate text-sm text-slate-500">{p.category ?? 'No category'}</p>
+              <p className="truncate text-sm text-fg-muted">{p.category ?? 'No category'}</p>
               <p className="mt-1 text-sm">
-                <span className="font-medium text-slate-900">{formatPriceRange(p.priceRange.min, p.priceRange.max)}</span>
-                <span className="text-slate-500">
+                <span className="font-medium text-fg">{formatPriceRange(p.priceRange.min, p.priceRange.max)}</span>
+                <span className="text-fg-muted">
                   {' · '}
                   {p.variantCount} variant{p.variantCount === 1 ? '' : 's'}
                 </span>
@@ -261,31 +270,4 @@ function ProductCards({ products }: { products: ProductSummary[] }) {
   )
 }
 
-function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <BoxIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading products">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-12 w-12 rounded-lg bg-slate-200" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-1/3 rounded bg-slate-200" />
-            <div className="h-3 w-1/5 rounded bg-slate-100" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}

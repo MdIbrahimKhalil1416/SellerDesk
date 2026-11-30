@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Can } from '../../components/Can'
 import { LayersIcon, SearchIcon } from '../../components/icons'
@@ -15,6 +15,12 @@ import { InactiveBadge, StockStatusBadge } from './components/StockStatusBadge'
 import { inventoryErrorMessage } from './inventoryErrors'
 import { STOCK_FILTERS } from './labels'
 import { useInventoryList } from './queries'
+import { Table, TBody, Td, Th, THead, Tr } from '../../components/ui/Table'
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
+import { ListSkeleton } from '../../components/ui/Skeleton'
+import { TextField } from '../../components/ui/TextField'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Checkbox } from '../../components/ui/Checkbox'
 
 const PAGE_SIZE = 20
 
@@ -103,33 +109,31 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Inventory</h1>
-        <p className="text-sm text-slate-500">
-          Stock per variant. <span className="font-medium text-slate-700">Available</span> = on hand − reserved for confirmed orders.
-        </p>
-      </div>
+      <PageHeader
+        title="Inventory"
+        description={
+          <>
+            Stock per variant. <span className="font-medium text-fg">Available</span> = on hand − reserved for confirmed orders.
+          </>
+        }
+        className="mb-0"
+      />
 
       {success && <Alert tone="success">{success}</Alert>}
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-center">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="inventory-search" className="sr-only">
-            Search stock
-          </label>
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <SearchIcon />
-          </span>
-          <input
-            id="inventory-search"
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search by product name or exact SKU"
-            className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-        </div>
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-center">
+        <TextField
+          id="inventory-search"
+          label="Search stock"
+          hideLabel
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Search by product name or exact SKU"
+          leading={<SearchIcon />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
         <Select
           label="Stock level"
           hideLabel
@@ -144,47 +148,51 @@ export function InventoryPage() {
           onChange={(e) => setParams({ sort: e.target.value === 'name,asc' ? null : e.target.value })}
           options={SORTS}
         />
-        <label className="flex items-center gap-2 px-1 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={params.includeInactive}
-            onChange={(e) => setParams({ inactive: e.target.checked ? '1' : null })}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-          />
-          Show inactive & archived
-        </label>
+        <Checkbox
+          label="Show inactive & archived"
+          checked={params.includeInactive}
+          onChange={(e) => setParams({ inactive: e.target.checked ? '1' : null })}
+          className="px-1"
+        />
       </div>
 
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton label="Loading stock" />
       ) : list.isError ? (
-        <Alert tone="error">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{inventoryErrorMessage(list.error, 'Could not load the stock list.')}</span>
-            <Button variant="secondary" onClick={() => void list.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </Alert>
+        <ErrorState message={inventoryErrorMessage(list.error, 'Could not load the stock list.')} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : page && page.content.length === 0 ? (
         hasFilters ? (
-          <EmptyState title="Nothing matches" text={params.stockStatus === 'ALL' ? 'Try another search or filter.' : 'Good news: no variant matches this stock level.'}>
-            <Button variant="secondary" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </EmptyState>
+          <EmptyState
+            icon={<LayersIcon />}
+            title="Nothing matches"
+            text={params.stockStatus === 'ALL' ? 'Try another search or filter.' : 'Good news: no variant matches this stock level.'}
+            action={
+              <>
+                <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+                </Button>
+              </>
+            }
+          />
         ) : (
-          <EmptyState title="No products yet" text="Stock is tracked per variant. Add a product first, then add its opening stock here.">
-            <Can permission="PRODUCT_EDIT">
-              <Link to="/products/new" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
+          <EmptyState
+            icon={<LayersIcon />}
+            title="No products yet"
+            text="Stock is tracked per variant. Add a product first, then add its opening stock here."
+            action={
+              <>
+                <Can permission="PRODUCT_EDIT">
+                <Link to="/products/new" className="text-sm font-semibold text-primary hover:text-primary">
                 Add a product
-              </Link>
-            </Can>
-          </EmptyState>
+                </Link>
+                </Can>
+              </>
+            }
+          />
         )
       ) : page ? (
         <div className={list.isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={list.isFetching}>
-          <p className="mb-2 text-sm text-slate-500">
+          <p className="mb-2 text-sm text-fg-muted">
             {page.totalElements} variant{page.totalElements === 1 ? '' : 's'}
           </p>
           <StockTable rows={page.content} actions={actions} />
@@ -211,11 +219,11 @@ interface RowActions {
 
 function VariantCell({ row, size }: { row: StockRow; size: number }) {
   return (
-    <Link to={`/inventory/variants/${row.variantId}`} className="flex min-w-0 items-center gap-3 hover:text-indigo-600">
+    <Link to={`/inventory/variants/${row.variantId}`} className="flex min-w-0 items-center gap-3 hover:text-primary">
       <ProductThumb url={row.coverImageUrl} size={size} />
       <span className="min-w-0">
-        <span className="block truncate font-medium text-slate-900">{row.productName}</span>
-        <span className="block truncate text-xs text-slate-500">
+        <span className="block truncate font-medium text-fg">{row.productName}</span>
+        <span className="block truncate text-xs text-fg-muted">
           {row.variantName} · {row.sku}
         </span>
       </span>
@@ -236,7 +244,7 @@ function ThresholdText({ row }: { row: StockRow }) {
   return (
     <span title={row.thresholdSource === 'SHOP' ? 'Shop default (Settings)' : 'Set on this variant'}>
       ≤ {row.lowStockThreshold}
-      {row.thresholdSource === 'SHOP' && <span className="block text-xs text-slate-400">shop default</span>}
+      {row.thresholdSource === 'SHOP' && <span className="block text-xs text-fg-subtle">shop default</span>}
     </span>
   )
 }
@@ -244,48 +252,48 @@ function ThresholdText({ row }: { row: StockRow }) {
 /** Desktop. */
 function StockTable({ rows, actions }: { rows: StockRow[]; actions?: RowActions }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      <Table>
+        <THead>
           <tr>
-            <th className="px-4 py-3 font-medium">Variant</th>
-            <th className="px-4 py-3 text-right font-medium">Available</th>
-            <th className="px-4 py-3 text-right font-medium">On hand</th>
-            <th className="px-4 py-3 text-right font-medium">Reserved</th>
-            <th className="px-4 py-3 text-right font-medium">Low at</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            {actions && <th className="px-4 py-3 text-right font-medium">Actions</th>}
+            <Th>Variant</Th>
+            <Th numeric>Available</Th>
+            <Th numeric>On hand</Th>
+            <Th numeric>Reserved</Th>
+            <Th numeric>Low at</Th>
+            <Th>Status</Th>
+            {actions && <Th numeric>Actions</Th>}
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+        </THead>
+        <TBody>
           {rows.map((row) => (
-            <tr key={row.variantId} className="hover:bg-slate-50">
-              <td className="max-w-xs px-4 py-3">
+            <Tr key={row.variantId}>
+              <Td className="max-w-xs">
                 <VariantCell row={row} size={40} />
-              </td>
-              <td className="px-4 py-3 text-right text-base font-semibold tabular-nums text-slate-900">{row.available}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-600">{row.onHand}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-600">{row.reserved}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-600">
+              </Td>
+              <Td numeric className="text-base font-semibold text-fg">{row.available}</Td>
+              <Td numeric className="text-fg-muted">{row.onHand}</Td>
+              <Td numeric className="text-fg-muted">{row.reserved}</Td>
+              <Td numeric className="text-fg-muted">
                 <ThresholdText row={row} />
-              </td>
-              <td className="px-4 py-3">
+              </Td>
+              <Td>
                 <Badges row={row} />
-              </td>
+              </Td>
               {actions && (
-                <td className="whitespace-nowrap px-4 py-3 text-right">
+                <Td numeric className="whitespace-nowrap">
                   <Button variant="ghost" className="px-2 py-1.5" onClick={() => actions.onRestock(row)}>
                     Restock
                   </Button>
                   <Button variant="ghost" className="px-2 py-1.5" onClick={() => actions.onAdjust(row)}>
                     Adjust
                   </Button>
-                </td>
+                </Td>
               )}
-            </tr>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </div>
   )
 }
@@ -295,7 +303,7 @@ function StockCards({ rows, actions }: { rows: StockRow[]; actions?: RowActions 
   return (
     <ul className="space-y-2 md:hidden">
       {rows.map((row) => (
-        <li key={row.variantId} className="rounded-xl border border-slate-200 bg-white p-3">
+        <li key={row.variantId} className="rounded-lg border border-border bg-surface p-3">
           <div className="flex items-start justify-between gap-2">
             <VariantCell row={row} size={48} />
             <Badges row={row} />
@@ -323,39 +331,11 @@ function StockCards({ rows, actions }: { rows: StockRow[]; actions?: RowActions 
 
 function Stat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return (
-    <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className={strong ? 'text-lg font-semibold tabular-nums text-slate-900' : 'tabular-nums text-slate-700'}>{value}</dd>
+    <div className="rounded-lg bg-surface-muted px-2 py-1.5">
+      <dt className="text-xs text-fg-muted">{label}</dt>
+      <dd className={strong ? 'text-lg font-semibold tabular-nums text-fg' : 'tabular-nums text-fg'}>{value}</dd>
     </div>
   )
 }
 
-function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <span className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
-        <LayersIcon />
-      </span>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
 
-function ListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Loading stock">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-          <div className="h-10 w-10 rounded-lg bg-slate-200" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-1/3 rounded bg-slate-200" />
-            <div className="h-3 w-1/5 rounded bg-slate-100" />
-          </div>
-          <div className="h-6 w-12 rounded bg-slate-200" />
-        </div>
-      ))}
-    </div>
-  )
-}

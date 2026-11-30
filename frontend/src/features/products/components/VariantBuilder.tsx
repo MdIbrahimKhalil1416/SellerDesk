@@ -31,9 +31,9 @@ export function VariantBuilder({ options, onOptionsChange, skuPrefix, onSkuPrefi
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-semibold text-slate-900">Options</h3>
-      <p className="mt-0.5 text-xs text-slate-500">Add options like Size or Color, then generate one variant per combination.</p>
+    <div className="rounded-lg border border-dashed border-border-strong bg-surface-muted p-4">
+      <h3 className="text-sm font-semibold text-fg">Options</h3>
+      <p className="mt-0.5 text-xs text-fg-muted">Add options like Size or Color, then generate one variant per combination.</p>
 
       <div className="mt-3 space-y-3">
         {options.map((option, index) => (
@@ -53,7 +53,7 @@ export function VariantBuilder({ options, onOptionsChange, skuPrefix, onSkuPrefi
       )}
 
       {options.length > 0 && (
-        <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <TextField label="SKU prefix" value={skuPrefix} onChange={(e) => onSkuPrefixChange(e.target.value)} placeholder="e.g. TEE" hint="SKUs become PREFIX-RED-M" />
           <MoneyInput label="Price for new variants (৳)" value={defaultPrice} onChange={(e) => onDefaultPriceChange(e.target.value)} hint="You can change each one after." />
           <Button onClick={onGenerate} disabled={count === 0} className="sm:mb-6">
@@ -62,7 +62,7 @@ export function VariantBuilder({ options, onOptionsChange, skuPrefix, onSkuPrefi
         </div>
       )}
       {message && (
-        <p className="mt-2 text-sm text-slate-600" role="status">
+        <p className="mt-2 text-sm text-fg-muted" role="status">
           {message}
         </p>
       )}
@@ -97,7 +97,7 @@ function OptionEditor({ option, onChange, onRemove }: { option: VariantOption; o
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
+    <div className="rounded-lg border border-border bg-surface p-3">
       <div className="flex items-start gap-2">
         <TextField
           label="Option name"
@@ -108,15 +108,15 @@ function OptionEditor({ option, onChange, onRemove }: { option: VariantOption; o
           placeholder="Size"
         />
         <div className="min-w-0 flex-1">
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Values</label>
-          <div className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1.5 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+          <label className="mb-1.5 block text-sm font-medium text-fg">Values</label>
+          <div className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-focus">
             {option.values.map((value) => (
-              <span key={value} className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-sm text-indigo-700">
+              <span key={value} className="inline-flex items-center gap-1 rounded-md bg-primary-soft px-2 py-0.5 text-sm text-primary">
                 {value}
                 <button
                   type="button"
                   onClick={() => onChange({ ...option, values: option.values.filter((v) => v !== value) })}
-                  className="rounded text-indigo-400 hover:text-indigo-700"
+                  className="rounded text-primary hover:text-primary"
                   aria-label={`Remove ${value}`}
                 >
                   <span aria-hidden="true" className="px-0.5 text-base leading-none">×</span>
@@ -134,7 +134,7 @@ function OptionEditor({ option, onChange, onRemove }: { option: VariantOption; o
             />
           </div>
         </div>
-        <button type="button" onClick={onRemove} className="mt-7 rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Remove option">
+        <button type="button" onClick={onRemove} className="mt-7 rounded-md p-2 text-fg-subtle hover:bg-surface-sunken hover:text-fg" aria-label="Remove option">
           <CloseIcon />
         </button>
       </div>

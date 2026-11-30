@@ -140,11 +140,11 @@ export function ImageManager({ product, canEdit }: { product: Product; canEdit: 
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {product.images.map((image, index) => (
-          <li key={image.id} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+          <li key={image.id} className="group relative overflow-hidden rounded-lg border border-border bg-surface-sunken">
             <img src={thumbnailUrl(image.url, 160) ?? image.url} alt={`Product image ${index + 1}`} className="aspect-square w-full object-cover" loading="lazy" />
-            {index === 0 && <span className="absolute left-2 top-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">Cover</span>}
+            {index === 0 && <span className="absolute left-1.5 top-1.5 rounded-sm bg-primary-solid px-1.5 py-0.5 text-[11px] font-semibold text-fg-on-solid">Cover</span>}
             {canEdit && (
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-slate-900/70 to-transparent p-1.5">
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 p-1">
                 <div className="flex gap-1">
                   <IconButton label="Move left" disabled={busy || index === 0} onClick={() => void move(index, -1)}>
                     <ArrowLeftIcon />
@@ -162,24 +162,24 @@ export function ImageManager({ product, canEdit }: { product: Product; canEdit: 
         ))}
 
         {uploads.map((upload) => (
-          <li key={upload.id} className={cn('relative overflow-hidden rounded-xl border bg-slate-100', upload.error ? 'border-red-300' : 'border-slate-200')}>
+          <li key={upload.id} className={cn('relative overflow-hidden rounded-lg border bg-surface-sunken', upload.error ? 'border-danger-border' : 'border-border')}>
             <img src={upload.previewUrl} alt={`Uploading ${upload.name}`} className={cn('aspect-square w-full object-cover', !upload.error && 'opacity-60')} />
-            <div className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-xs">
+            <div className="absolute inset-x-0 bottom-0 bg-surface p-2 text-xs">
               {upload.error ? (
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-red-700">{upload.error}</span>
-                  <button type="button" className="font-semibold text-slate-600 hover:text-slate-900" onClick={() => dropUpload(upload)}>
+                  <span className="text-danger">{upload.error}</span>
+                  <button type="button" className="font-semibold text-fg-muted hover:text-fg" onClick={() => dropUpload(upload)}>
                     Dismiss
                   </button>
                 </div>
               ) : (
                 <>
-                  <div className="mb-1 flex justify-between text-slate-600">
+                  <div className="mb-1 flex justify-between text-fg-muted">
                     <span className="truncate">{upload.progress < 100 ? 'Uploading…' : 'Processing…'}</span>
                     <span>{upload.progress}%</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={upload.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Upload of ${upload.name}`}>
-                    <div className="h-full bg-indigo-600 transition-all" style={{ width: `${upload.progress}%` }} />
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuenow={upload.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Upload of ${upload.name}`}>
+                    <div className="h-full bg-primary-solid transition-all" style={{ width: `${upload.progress}%` }} />
                   </div>
                 </>
               )}
@@ -192,20 +192,20 @@ export function ImageManager({ product, canEdit }: { product: Product; canEdit: 
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-white p-3 text-center text-sm text-slate-600 hover:border-indigo-400 hover:text-indigo-600"
+              className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-border-strong bg-surface p-3 text-center text-sm text-fg-muted hover:border-primary hover:text-primary"
             >
               <ImageIcon />
               <span className="font-medium">Add photos</span>
-              <span className="text-xs text-slate-500">{slotsLeft} left</span>
+              <span className="text-xs text-fg-muted">{slotsLeft} left</span>
             </button>
             <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => void onFilesChosen(e)} />
           </li>
         )}
       </ul>
 
-      {product.images.length === 0 && uploads.length === 0 && !canEdit && <p className="text-sm text-slate-500">No photos.</p>}
+      {product.images.length === 0 && uploads.length === 0 && !canEdit && <p className="text-sm text-fg-muted">No photos.</p>}
       {canEdit && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-fg-muted">
           JPEG, PNG or WebP · max {MAX_IMAGE_MB} MB each · up to {MAX_IMAGES} photos. The first photo is the cover.
         </p>
       )}
@@ -233,7 +233,7 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="rounded-md bg-white/90 p-1.5 text-slate-700 shadow-sm hover:bg-white disabled:opacity-40"
+      className="rounded-md bg-surface p-1.5 text-fg shadow-xs hover:bg-surface disabled:opacity-40"
     >
       {children}
     </button>

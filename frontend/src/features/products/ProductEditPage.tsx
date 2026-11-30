@@ -1,11 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { productsApi } from '../../api/products'
-import { ArrowLeftIcon } from '../../components/icons'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { Spinner } from '../../components/ui/Spinner'
 import { getApiError } from '../../lib/apiError'
 import type { Product } from '../../types/product'
 import { usePermissions } from '../auth/usePermissions'
@@ -18,38 +16,28 @@ import { rowErrorsOf, validateProductFields, type ProductFieldErrors, type Produ
 import { productErrorMessage } from './productErrors'
 import { productKeys, useLatestVersion, useProduct, useStoreProduct, useUpdateProduct } from './queries'
 import { changedFields, isDirty, rowFromVariant, toVariantRequest, validateRows, type RowErrors, type VariantRow } from './variantRows'
+import { DetailSkeleton } from '../../components/ui/Skeleton'
+import { ResourceError } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { CloseIcon } from '../../components/icons'
+import { useBreadcrumb } from '../../layouts/breadcrumbStore'
 
 /** /products/:id. Read-only for users without PRODUCT_EDIT. */
 export function ProductEditPage() {
   const { id = '' } = useParams()
   const product = useProduct(id)
 
-  if (product.isPending) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-slate-600" role="status">
-        <Spinner /> Loading product…
-      </div>
-    )
-  }
+  if (product.isPending) return <DetailSkeleton label="Loading product" />
   if (product.isError) {
-    const notFound = getApiError(product.error)?.code === 'NOT_FOUND'
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{notFound ? 'Product not found' : 'Could not load the product'}</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          {notFound ? 'It may have been deleted, or the link is wrong.' : productErrorMessage(product.error)}
-        </p>
-        <div className="mt-4 flex justify-center gap-2">
-          <Link to="/products" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-            Back to products
-          </Link>
-          {!notFound && (
-            <Button variant="secondary" onClick={() => void product.refetch()}>
-              Try again
-            </Button>
-          )}
-        </div>
-      </div>
+      <ResourceError
+        notFound={getApiError(product.error)?.code === 'NOT_FOUND'}
+        what="product"
+        message={productErrorMessage(product.error)}
+        back={{ to: '/products', label: 'Back to products' }}
+        onRetry={() => void product.refetch()}
+        retrying={product.isFetching}
+      />
     )
   }
   // key: a different product gets fresh form state.
@@ -62,28 +50,24 @@ function ProductEditor({ product }: { product: Product }) {
   const location = useLocation()
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null)
   const [statusError, setStatusError] = useState<string | null>(null)
+  useBreadcrumb(product.name)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <Link to="/products" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
-            <ArrowLeftIcon /> Products
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold text-slate-900">{product.name}</h1>
-            <ProductStatusBadge status={product.status} />
-          </div>
-        </div>
-        {canEdit && <ArchiveButton product={product} onError={setStatusError} />}
-      </div>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader
+        back={{ to: '/products', label: 'Products' }}
+        title={product.name}
+        meta={<ProductStatusBadge status={product.status} />}
+        actions={canEdit && <ArchiveButton product={product} onError={setStatusError} />}
+        className="mb-0"
+      />
 
       {notice && (
         <Alert tone="success">
           <div className="flex items-start justify-between gap-2">
             <span>{notice}</span>
-            <button type="button" className="font-semibold" onClick={() => setNotice(null)} aria-label="Dismiss">
-              ×
+            <button type="button" className="-m-1 rounded p-1 text-fg-muted hover:bg-surface-sunken hover:text-fg" onClick={() => setNotice(null)} aria-label="Dismiss">
+              <CloseIcon size={14} />
             </button>
           </div>
         </Alert>
@@ -96,14 +80,14 @@ function ProductEditor({ product }: { product: Product }) {
 
       <BasicInfoSection product={product} canEdit={canEdit} />
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="mb-4 font-semibold text-slate-900">Photos</h2>
+      <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+        <h2 className="mb-4 font-semibold text-fg">Photos</h2>
         <ImageManager product={product} canEdit={canEdit} />
       </section>
 
       <VariantsEditSection product={product} canEdit={canEdit} />
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-fg-subtle">
         Created {new Date(product.createdAt).toLocaleString()} · Updated {new Date(product.updatedAt).toLocaleString()}
       </p>
     </div>
@@ -152,8 +136,8 @@ function BasicInfoSection({ product, canEdit }: { product: Product; canEdit: boo
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <h2 className="mb-4 font-semibold text-slate-900">Basic info</h2>
+    <form onSubmit={onSubmit} noValidate className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+      <h2 className="mb-4 font-semibold text-fg">Basic info</h2>
       {message && <Alert tone={message.tone} className="mb-4">{message.text}</Alert>}
       <ProductFields value={fields} onChange={setFields} errors={errors} readOnly={!canEdit} />
       {canEdit && (
@@ -241,11 +225,11 @@ function VariantsEditSection({ product, canEdit }: { product: Product; canEdit: 
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-slate-900">Variants</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="font-semibold text-fg">Variants</h2>
+          <p className="text-sm text-fg-muted">
             Prices in taka (৳). SKUs cannot change after saving; to fix one, deactivate the variant and add a new one.
           </p>
         </div>

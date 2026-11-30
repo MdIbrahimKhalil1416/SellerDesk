@@ -37,12 +37,12 @@ const QUANTITY_ERROR = `Enter a whole number from 1 to ${MAX_QUANTITY.toLocaleSt
 /** Who / what is being changed, shown at the top of both dialogs. */
 function VariantSummary({ row }: { row: StockRow }) {
   return (
-    <div className="mb-4 rounded-lg bg-slate-50 px-3 py-2.5 text-sm">
-      <p className="font-medium text-slate-900">
+    <div className="mb-4 rounded-lg bg-surface-muted px-3 py-2.5 text-sm">
+      <p className="font-medium text-fg">
         {row.productName} · {row.variantName}
       </p>
-      <p className="text-slate-500">
-        SKU {row.sku} · On hand {row.onHand} · Reserved {row.reserved} · <span className="font-medium text-slate-700">Available {row.available}</span>
+      <p className="text-fg-muted">
+        SKU {row.sku} · On hand {row.onHand} · Reserved {row.reserved} · <span className="font-medium text-fg">Available {row.available}</span>
       </p>
     </div>
   )
@@ -125,7 +125,7 @@ function RestockForm({ row, onClose, onDone }: { row: StockRow; onClose: () => v
         error={errors.note || undefined}
       />
       {row.onHand === 0 && row.reserved === 0 && (
-        <p className="text-xs text-slate-500">The first stock added to a variant is recorded as its opening stock.</p>
+        <p className="text-xs text-fg-muted">The first stock added to a variant is recorded as its opening stock.</p>
       )}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onClose} disabled={restock.isPending}>
@@ -213,14 +213,14 @@ function AdjustForm({ row, onClose, onDone }: { row: StockRow; onClose: () => vo
       {formError && <Alert tone="error">{formError}</Alert>}
 
       <fieldset>
-        <legend className="mb-1.5 block text-sm font-medium text-slate-700">Change</legend>
+        <legend className="mb-1.5 block text-sm font-medium text-fg">Change</legend>
         <div className="grid grid-cols-2 gap-2" role="radiogroup">
           {(['REMOVE', 'ADD'] as const).map((d) => (
             <label
               key={d}
               className={cn(
                 'flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium',
-                direction === d ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-700 hover:bg-slate-50',
+                direction === d ? 'border-primary bg-primary-soft text-primary' : 'border-border-strong text-fg hover:bg-surface-muted',
               )}
             >
               <input
@@ -271,7 +271,7 @@ function AdjustForm({ row, onClose, onDone }: { row: StockRow; onClose: () => vo
           options={[{ value: '', label: 'Choose a reason…' }, ...Object.entries(REASON_LABELS).map(([value, label]) => ({ value, label }))]}
           aria-invalid={errors.reasonCode ? true : undefined}
         />
-        {errors.reasonCode && <p className="mt-1.5 text-sm text-red-600">{errors.reasonCode}</p>}
+        {errors.reasonCode && <p className="mt-1.5 text-sm text-danger">{errors.reasonCode}</p>}
       </div>
       <TextArea
         label={reason === 'OTHER' ? 'Note' : 'Note (optional)'}

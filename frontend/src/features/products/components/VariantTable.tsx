@@ -3,6 +3,8 @@ import { TrashIcon } from '../../../components/icons'
 import { cn } from '../../../lib/cn'
 import type { Variant } from '../../../types/product'
 import { defaultVariantName, isDirty, type RowErrors, type VariantRow } from '../variantRows'
+import { Checkbox } from '../../../components/ui/Checkbox'
+import { controlClasses } from '../../../components/ui/controlClasses'
 
 interface Props {
   rows: VariantRow[]
@@ -35,12 +37,12 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
   }
 
   if (rows.length === 0) {
-    return <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">No variants yet. Generate them from options or add one.</p>
+    return <p className="rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">No variants yet. Generate them from options or add one.</p>
   }
 
   return (
-    <div className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-slate-200 md:bg-white">
-      <div className={cn(columns, 'hidden border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500 md:grid')}>
+    <div className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-lg md:border md:border-border md:bg-surface">
+      <div className={cn(columns, 'hidden border-b border-border bg-surface-muted px-4 py-2 text-xs font-medium uppercase tracking-wide text-fg-muted md:grid')}>
         <span>Variant</span>
         <span>SKU</span>
         <span>Price (৳)</span>
@@ -59,9 +61,9 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
             key={row.key}
             className={cn(
               columns,
-              'space-y-3 rounded-xl border bg-white p-4 md:space-y-0 md:rounded-none md:border-0 md:border-b md:border-slate-100 md:last:border-b-0',
-              !row.active && 'bg-slate-50 opacity-75',
-              e.row ? 'border-red-300' : 'border-slate-200',
+              'space-y-3 rounded-lg border bg-surface p-4 md:space-y-0 md:rounded-none md:border-0 md:border-b md:border-border md:last:border-b-0',
+              !row.active && 'bg-surface-muted opacity-75',
+              e.row ? 'border-danger-border' : 'border-border',
             )}
           >
             {/* Variant: options as chips + optional custom name */}
@@ -69,7 +71,7 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
               {hasAttributes && (
                 <div className="mb-1.5 flex flex-wrap gap-1">
                   {Object.entries(row.attributes).map(([k, v]) => (
-                    <span key={k} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700" title={k}>
+                    <span key={k} className="rounded bg-surface-sunken px-1.5 py-0.5 text-xs text-fg" title={k}>
                       {v}
                     </span>
                   ))}
@@ -84,14 +86,14 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
                 maxLength={100}
                 disabled={readOnly}
               />
-              {unsaved && savedVariant && <span className="mt-1 inline-block text-xs font-medium text-amber-600">Unsaved changes</span>}
-              {unsaved && !savedVariant && <span className="mt-1 inline-block text-xs font-medium text-indigo-600">New</span>}
+              {unsaved && savedVariant && <span className="mt-1 inline-block text-xs font-medium text-warning">Unsaved changes</span>}
+              {unsaved && !savedVariant && <span className="mt-1 inline-block text-xs font-medium text-primary">New</span>}
             </div>
 
             {row.variantId ? (
               <div>
-                <span className="mb-1 block text-xs font-medium text-slate-500 md:sr-only">SKU</span>
-                <p className="truncate py-2 font-mono text-sm text-slate-700" title="A saved SKU cannot be changed">
+                <span className="mb-1 block text-xs font-medium text-fg-muted md:sr-only">SKU</span>
+                <p className="truncate py-2 font-mono text-sm text-fg" title="A saved SKU cannot be changed">
                   {row.sku}
                 </p>
               </div>
@@ -133,27 +135,24 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
 
             <div className="flex items-center justify-between gap-2 md:justify-end md:pt-2">
               {showStock && row.stock && (
-                <span className="text-xs text-slate-500" title="On hand / available">
+                <span className="text-xs text-fg-muted" title="On hand / available">
                   {row.stock.onHand} / {row.stock.available}
                 </span>
               )}
               {row.variantId ? (
-                <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={row.active}
-                    disabled={readOnly}
-                    onChange={(ev) => update(row.key, { active: ev.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                  />
-                  <span className="md:sr-only">Active</span>
-                </label>
+                <Checkbox
+                  label={<span className="md:sr-only">Active</span>}
+                  aria-label={`${row.sku || 'Variant'} active`}
+                  checked={row.active}
+                  disabled={readOnly}
+                  onChange={(ev) => update(row.key, { active: ev.target.checked })}
+                />
               ) : (
                 !readOnly && (
                   <button
                     type="button"
                     onClick={() => onRowsChange(rows.filter((r) => r.key !== row.key))}
-                    className="rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    className="rounded-md p-2 text-fg-subtle hover:bg-danger-soft hover:text-danger"
                     aria-label={`Remove variant ${row.sku || defaultVariantName(row.attributes) || ''}`}
                   >
                     <TrashIcon />
@@ -162,7 +161,7 @@ export function VariantTable({ rows, onRowsChange, errors, readOnly, showCost, s
               )}
             </div>
 
-            {e.row && <p className="text-sm text-red-600 md:col-span-full">{e.row}</p>}
+            {e.row && <p className="text-sm text-danger md:col-span-full">{e.row}</p>}
           </div>
         )
       })}
@@ -175,22 +174,18 @@ function Cell({ label, error, className, ...rest }: InputHTMLAttributes<HTMLInpu
   const id = useId()
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-500 md:sr-only">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-fg-muted md:sr-only">
         {label}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(
-          'block w-full rounded-lg border bg-white px-2.5 py-2 text-sm text-slate-900 outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-600',
-          error ? 'border-red-400 focus:ring-red-100' : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-100',
-          className,
-        )}
+        className={cn(controlClasses(!!error), 'h-8 px-2.5', className)}
         {...rest}
       />
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs text-red-600">
+        <p id={`${id}-error`} className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}
