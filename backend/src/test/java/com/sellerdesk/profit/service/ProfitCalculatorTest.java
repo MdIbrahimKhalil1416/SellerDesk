@@ -61,6 +61,29 @@ class ProfitCalculatorTest {
     }
 
     @Test
+    void shortHandCheckExample() {
+        // docs/modules/PROFIT.md §11.1: revenue 10,600; COGS 6,000; courier 600 + COD 106;
+        // return fee 120 + damaged 200; expenses 1,300 -> net profit 2,274 taka (227,400 poisha).
+        ProfitResponses.Summary s = ProfitCalculator.summary(FROM, TO, NOW, false,
+                List.of(new OrderGroup(true, true, 1, 1_060_000, 600_000, 60_000, 10_600)),
+                List.of(new ReturnFact(true, 12_000L, List.of(
+                        new ReturnItemFact(10_000L, 2, 2, 0),
+                        new ReturnItemFact(10_000L, 1, 0, 0)))), // restockable = no loss
+                130_000, 0);
+
+        assertThat(s.revenue()).isEqualTo(1_060_000);
+        assertThat(s.costOfGoods()).isEqualTo(600_000);
+        assertThat(s.grossProfit()).isEqualTo(460_000);
+        assertThat(s.courierCharges()).isEqualTo(60_000);
+        assertThat(s.codFees()).isEqualTo(10_600);
+        assertThat(s.returnFees()).isEqualTo(12_000);
+        assertThat(s.damagedCost()).isEqualTo(20_000);
+        assertThat(s.missingCost()).isZero();
+        assertThat(s.expenses()).isEqualTo(130_000);
+        assertThat(s.netProfit()).isEqualTo(227_400);
+    }
+
+    @Test
     void octoberIsALoss() {
         // O7 only: 56000 − 30000 − 6000 − 560, expenses E5 30000.
         ProfitResponses.Summary s = ProfitCalculator.summary(FROM, TO, NOW, false,

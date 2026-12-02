@@ -69,7 +69,6 @@ Do not build any of these until they are moved into scope:
 - COD reconciliation
 - Analytics
 - Invoice PDF
-- Expenses
 - Customer risk score
 - Subscription plans
 - Platform admin panel
