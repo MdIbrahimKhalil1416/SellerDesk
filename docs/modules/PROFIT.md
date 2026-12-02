@@ -575,3 +575,81 @@ Decided on 2026-11-30. Questions A–D before the draft; 1–12 on the draft (al
 12. **Frontend**: a separate task after the backend is built and tested.
 
 No open questions remain.
+
+---
+
+## 11. Phase 3 hand-off (for the implementing agent)
+
+This section completes the Phase 3 doc template (purpose §0/intro, data model §2–§3, endpoints §7,
+rules §4–§6, tests §9). Backend and a first frontend (`features/profit`, `features/expenses`) exist.
+The next agent **does not rebuild** them: it checks them against this doc, fixes any gap, and keeps
+every test green.
+
+### 11.1 Short hand-check example (taka, verify by hand first)
+
+| Line | Taka |
+|------|------|
+| Revenue of DELIVERED orders (items − discount + delivery charge) | 10,600 |
+| − Cost of goods sold (Σ `unitCost × quantity`) | 6,000 |
+| − Courier delivery charge | 600 |
+| − COD fee | 106 |
+| − Return fee (`returnShippingLoss`) | 120 |
+| − Cost of DAMAGED items (RTO return; restockable items = no loss) | 200 |
+| − Expenses (not archived) | 1,300 |
+| **= Net profit** | **2,274** |
+
+Check: 6,000 + 600 + 106 + 120 + 200 + 1,300 = 8,326; 10,600 − 8,326 = 2,274.
+In poisha: `1060000 − 600000 − 60000 − 10600 − 12000 − 20000 − 130000 = 227400`.
+Add this as a `ProfitCalculatorTest` case (parts in, `netProfit = 227400` out) if it is not there yet.
+
+### 11.2 Failure handling
+
+| Failure | Behaviour |
+|---------|-----------|
+| Pipeline exceeds `maxTimeMS` (5 s) | `503 PROFIT_TIMEOUT`, nothing cached |
+| Order item without `unitCost` | order excluded as `COST_UNKNOWN`, never cost `0` (§4.2) |
+| Delivered order without fees | excluded as `FEES_UNKNOWN` (§4.2) |
+| Return without `returnShippingLoss` | excluded as `LOSS_NOT_ENTERED` (§4.3) |
+| `revenue = 0` | `grossMarginBasisPoints = null`, UI shows "—" |
+| Concurrent expense edit | `409 CONCURRENT_MODIFICATION`; UI reloads and asks to retry |
+| Duplicate create (network retry) | same `requestId` → `200` with existing expense |
+| Expense write rolled back | cache generation not bumped (after-commit only) |
+| Any other error | global handler, standard `ApiError` body |
+
+### 11.3 New environment variables
+
+**None.** Cache TTL and limits are constants / `application.yml` values with defaults.
+
+### 11.4 Files and classes to reuse (do not duplicate)
+
+Backend:
+- `common/security/CurrentUser`, `TenantContext`, `TenantCriteria`: shop id from the JWT only.
+- `common/error/*` (`AppException`, `BusinessRuleException`, `ResourceNotFoundException`,
+  `GlobalExceptionHandler`, `ApiError`): every error.
+- `common/dto/PageResponse`: paged lists.
+- `common/transaction/TransactionRunner`: multi-document writes.
+- `common/config/CacheConfig`: register caches here.
+- Analytics `AnalyticsRange` (range parsing, Dhaka boundaries) and `Rates` (basis points).
+- `order/model/OrderItem.unitCost`, `returns/model/ReturnItem.unitCost`.
+- `expense/**`, `profit/**` (existing packages).
+- `auth/service/PermissionMigrations`: one-time permission grants.
+- Tests: `testsupport/MongoIntegrationTestBase`, `TenantIsolationTest` (`assertHiddenFromOtherShop`).
+
+Frontend:
+- `api/client.ts`, `api/profit.ts`, `api/expenses.ts`; `lib/apiError.ts`.
+- `features/profit/*`, `features/expenses/*`, `routes/RequirePermission.tsx`.
+- `components/ui`: `StatCard`, `Table`, `DateRangePicker`, `MoneyInput`, `Select`, `Modal`,
+  `ConfirmDialog`, `EmptyState`, `Skeleton`, `Alert`, `Pagination`, `PageHeader`, `Card`.
+- Money shown with the existing poisha → taka formatter in `lib` (never floats in state).
+
+### 11.5 Assumptions
+
+1. The existing, owner-approved design (§1, §10) wins over the shorter Phase 3 brief where they
+   differ: **missing** units on RTO returns count like damaged units, and damaged cost counts only
+   for **RTO** returns (an after-delivery return's cost is already in COGS).
+2. "Courier charges" = shipment `courierCharge` + `codFee` of the order's DELIVERED shipment.
+3. Permission for "owner and ACCOUNTANT" is split into `PROFIT_VIEW` and `EXPENSE_MANAGE`, both
+   default for those two roles (already built).
+4. `unitCost` snapshot exists already; no backfill of old orders.
+5. Phase 3 work on this module is verification and gap-fixing only, not a rewrite.
+6. Audit of expense changes (create / edit / archive) is added by `AUDIT.md` (`@Audited`), not here.
