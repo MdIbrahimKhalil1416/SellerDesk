@@ -1,4 +1,4 @@
-# Inventory module — Design (Phase 1)
+claude# Inventory module — Design (Phase 1)
 
 Stock levels per variant and the stock movement log. Inventory is the **only** module that
 changes stock numbers; every change writes exactly one movement entry in the same transaction.
