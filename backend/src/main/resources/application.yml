@@ -148,6 +148,33 @@ sellerdesk:
         interval: PT30S
         base-url: http://localhost:${server.port:8080}
         return-percent: 10
+  # Subscriptions (docs/modules/SUBSCRIPTION.md §3). Prices in poisha; limits -1 = unlimited.
+  subscription:
+    default-plan: FREE
+    period-days: 30
+    jobs-enabled: ${SUBSCRIPTION_JOBS_ENABLED:true}
+    expiry-cron: "0 10 0 * * *"
+    payment-provider: ${SUBSCRIPTION_PAYMENT_PROVIDER:MOCK}
+    mock-payment-mode: OK
+    plans:
+      FREE:
+        price: 0
+        limits:
+          ORDERS_PER_MONTH: 100
+          ACTIVE_PRODUCTS: 30
+          STAFF_USERS: 1
+      STARTER:
+        price: 50000
+        limits:
+          ORDERS_PER_MONTH: 1000
+          ACTIVE_PRODUCTS: 300
+          STAFF_USERS: 5
+      PRO:
+        price: 150000
+        limits:
+          ORDERS_PER_MONTH: -1
+          ACTIVE_PRODUCTS: -1
+          STAFF_USERS: 20
 
 server:
   port: ${PORT:8080}

@@ -14,6 +14,8 @@ export interface ApiError {
   traceId: string
   /** Only filled for VALIDATION_FAILED. */
   fieldErrors: ApiFieldError[]
+  /** Optional machine-readable context (e.g. plan limit usage). */
+  details?: Record<string, unknown>
 }
 
 export interface ApiFieldError {

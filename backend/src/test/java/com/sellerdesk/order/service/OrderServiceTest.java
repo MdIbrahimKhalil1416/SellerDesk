@@ -95,7 +95,8 @@ class OrderServiceTest {
             mock(org.springframework.beans.factory.ObjectProvider.class);
     private final OrderService service = new OrderService(orderRepository, queryRepository, new OrderMapper(currentUser),
             productService, inventoryService, customerService, shopService, settingsLookup, userService, currentUser,
-            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(), returnHandlers, riskServices);
+            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(), returnHandlers,
+            riskServices, mock(com.sellerdesk.subscription.service.PlanLimitGuard.class));
 
     @BeforeEach
     @SuppressWarnings("unchecked")

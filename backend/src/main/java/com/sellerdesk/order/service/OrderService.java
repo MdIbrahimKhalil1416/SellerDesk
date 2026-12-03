@@ -50,6 +50,7 @@ import com.sellerdesk.product.service.ProductService;
 import com.sellerdesk.shop.model.ShopSettings;
 import com.sellerdesk.shop.service.ShopService;
 import com.sellerdesk.shop.service.ShopSettingsLookup;
+import com.sellerdesk.subscription.service.PlanLimitGuard;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -123,6 +124,7 @@ public class OrderService {
      */
     private final ObjectProvider<ReturnHandler> returnHandler;
     private final ObjectProvider<RiskService> riskServices;
+    private final PlanLimitGuard planLimitGuard;
 
     /** @param created false when the same {@code requestId} was sent before (the first order is returned) */
     public record CreateResult(OrderResponse order, boolean created) {
@@ -234,6 +236,7 @@ public class OrderService {
 
         // Outside the transaction on purpose (docs/modules/ORDER.md §3). Retries reuse this number.
         ShopService.OrderNumber number = shopService.nextOrderNumber();
+        planLimitGuard.prepareOrderSlot();
         String userId = currentUser.userId();
         String userName = userName(shopId, userId);
         try {
@@ -264,6 +267,7 @@ public class OrderService {
                 order.setRiskSnapshot(riskSnapshot);
                 order.setCreatedBy(userId);
                 order.setCreatedByName(userName);
+                planLimitGuard.consumeOrder();
                 Order inserted = orderRepository.insert(order);
 
                 Instant createdAt = inserted.getCreatedAt() == null ? now : inserted.getCreatedAt();

@@ -30,6 +30,7 @@ import { ShipmentListPage } from '../features/shipments/ShipmentListPage'
 import { AcceptInvitePage } from '../features/staff/AcceptInvitePage'
 import { StaffPage } from '../features/staff/StaffPage'
 import { AuditLogPage } from '../features/audit/AuditLogPage'
+import { SubscriptionPage } from '../features/subscription/SubscriptionPage'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { ProtectedRoute } from './ProtectedRoute'
@@ -155,6 +156,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission permission="SHOP_SETTINGS" />}>
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
+          <Route path="/subscription" element={<SubscriptionPage />} />
           <Route element={<RequireRole role="SHOP_OWNER" />}>
             <Route path="/audit-logs" element={<AuditLogPage />} />
           </Route>

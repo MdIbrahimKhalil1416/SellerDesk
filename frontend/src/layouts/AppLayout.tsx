@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import {
   BoxIcon,
   CashIcon,
@@ -13,6 +13,7 @@ import {
   MenuIcon,
   MoonIcon,
   OrdersIcon,
+  PlanIcon,
   ProfitIcon,
   ReceiptIcon,
   ReturnIcon,
@@ -24,6 +25,7 @@ import {
   ChevronDownIcon,
   HistoryIcon,
 } from '../components/icons'
+import { Alert } from '../components/ui/Alert'
 import { Avatar } from '../components/ui/Avatar'
 import { Dropdown } from '../components/ui/Dropdown'
 import { ToastProvider } from '../components/ui/Toast'
@@ -31,9 +33,13 @@ import { useAuth } from '../features/auth/authContext'
 import { usePermissions } from '../features/auth/usePermissions'
 import { NotificationBell } from '../features/notifications/components/NotificationBell'
 import { useShop } from '../features/settings/queries'
+import { overLimitDescriptions } from '../features/subscription/subscriptionHelpers'
+import { useSubscription } from '../features/subscription/queries'
+import { subscribePlanLimitReached } from '../lib/apiError'
 import { cn } from '../lib/cn'
 import { thumbnailUrl } from '../lib/imageUrl'
 import { useTheme } from '../lib/theme'
+import type { ApiError } from '../types/api'
 import type { Permission, Role } from '../types/auth'
 import { Breadcrumbs } from './Breadcrumbs'
 
@@ -87,6 +93,7 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: 'Staff', to: '/staff', icon: <ShieldIcon size={18} />, permission: 'STAFF_MANAGE' },
       { label: 'Settings', to: '/settings', icon: <SettingsIcon size={18} />, permission: 'SHOP_SETTINGS' },
+      { label: 'Plan & usage', to: '/subscription', icon: <PlanIcon size={18} /> },
       { label: 'Audit log', to: '/audit-logs', icon: <HistoryIcon size={18} />, role: 'SHOP_OWNER' },
     ],
   },
@@ -184,11 +191,92 @@ export function AppLayout() {
         <div className={cn('transition-[padding] duration-200 ease-out', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
           <TopBar onOpenMenu={() => setDrawerOpen(true)} />
           <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6 lg:px-8">
+            <SubscriptionBanners />
             <Outlet />
           </main>
         </div>
       </div>
     </ToastProvider>
+  )
+}
+
+function SubscriptionBanners() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const isShopUser = Boolean(user && user.role !== 'PLATFORM_ADMIN')
+  const { data: subscription } = useSubscription(isShopUser)
+  const [limitError, setLimitError] = useState<ApiError | null>(null)
+  const [dismissedExpiry, setDismissedExpiry] = useState(false)
+
+  useEffect(() => subscribePlanLimitReached((err) => setLimitError(err)), [])
+
+  if (!isShopUser) return null
+
+  const overLimits = subscription
+    ? overLimitDescriptions(subscription.plan, subscription.limits, subscription.usage)
+    : []
+  const showDowngrade = overLimits.length > 0 && pathname !== '/subscription'
+  const showExpired = subscription?.status === 'EXPIRED' && !dismissedExpiry && pathname !== '/subscription'
+
+  if (!limitError && !showDowngrade && !showExpired) return null
+
+  return (
+    <div className="mb-4 space-y-2">
+      {limitError && (
+        <Alert tone="error" title="Plan limit reached">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {limitError.message}{' '}
+              <Link to="/subscription" className="font-medium text-primary underline">
+                View plan &amp; upgrade
+              </Link>
+            </span>
+            <button
+              type="button"
+              onClick={() => setLimitError(null)}
+              className="rounded-md px-2 py-0.5 text-xs font-medium text-fg-muted hover:bg-surface-sunken hover:text-fg"
+              aria-label="Dismiss limit notice"
+            >
+              Dismiss
+            </button>
+          </div>
+        </Alert>
+      )}
+      {showExpired && (
+        <Alert tone="warning" title="Your paid plan expired">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Your shop is now on the {subscription.plan} plan. Existing data stays intact.{' '}
+              <Link to="/subscription" className="font-medium text-primary underline">
+                Review plan
+              </Link>
+            </span>
+            <button
+              type="button"
+              onClick={() => setDismissedExpiry(true)}
+              className="rounded-md px-2 py-0.5 text-xs font-medium text-fg-muted hover:bg-surface-sunken hover:text-fg"
+              aria-label="Dismiss expiry notice"
+            >
+              Dismiss
+            </button>
+          </div>
+        </Alert>
+      )}
+      {showDowngrade && (
+        <Alert tone="warning" title="Plan usage over limit">
+          <div className="space-y-1">
+            {overLimits.map((msg) => (
+              <p key={msg}>{msg}</p>
+            ))}
+            <p>
+              <Link to="/subscription" className="font-medium text-primary underline">
+                Manage plan &amp; limits
+              </Link>
+            </p>
+          </div>
+        </Alert>
+      )}
+    </div>
   )
 }
 

@@ -68,10 +68,12 @@ class ProductServiceTest {
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ImageCleanupTasks cleanupTasks = mock(ImageCleanupTasks.class);
     private final ProductUsageChecker usageChecker = mock(ProductUsageChecker.class);
+    private final com.sellerdesk.subscription.service.PlanLimitGuard planLimitGuard =
+            mock(com.sellerdesk.subscription.service.PlanLimitGuard.class);
 
     private final ProductService service = new ProductService(productRepository, queryRepository,
             new ProductMapper(currentUser), currentUser, events, cleanupTasks, List.of(usageChecker),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            planLimitGuard, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void loggedInAsShopA() {
@@ -246,6 +248,18 @@ class ProductServiceTest {
             verify(queryRepository, org.mockito.Mockito.times(2)).modify(eq(SHOP), eq("p1"), any(), update.capture());
             assertThat(setOf(update.getAllValues().get(0))).containsEntry("status", ProductStatus.ARCHIVED);
             assertThat(setOf(update.getAllValues().get(1))).containsEntry("status", ProductStatus.ACTIVE);
+        }
+
+        @Test
+        void unarchiveChecksPlanLimitWhenArchived() {
+            Product archived = product();
+            archived.setStatus(ProductStatus.ARCHIVED);
+            givenProduct(archived);
+            when(queryRepository.modify(eq(SHOP), eq("p1"), any(), any())).thenReturn(Optional.of(product()));
+
+            service.changeStatus("p1", new ProductStatusRequest(ProductStatus.ACTIVE, 1L));
+
+            verify(planLimitGuard).check(com.sellerdesk.subscription.model.LimitType.ACTIVE_PRODUCTS);
         }
     }
 

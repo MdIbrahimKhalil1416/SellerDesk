@@ -80,7 +80,9 @@ class AuthServiceTest {
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         service = new AuthService(userRepository, shopService, otpService, jwtService, passwordEncoder,
                 userDetailsService, limiter, TransactionOperations.withoutTransaction(), events,
-                TestFixtures.properties(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+                TestFixtures.properties(), currentUser,
+                mock(com.sellerdesk.subscription.service.SubscriptionService.class),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---- register -----------------------------------------------------------------------

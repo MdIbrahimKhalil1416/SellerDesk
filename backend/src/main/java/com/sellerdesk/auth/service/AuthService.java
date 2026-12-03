@@ -26,6 +26,7 @@ import com.sellerdesk.common.phone.BdPhone;
 import com.sellerdesk.common.util.Normalize;
 import com.sellerdesk.shop.dto.ShopSummary;
 import com.sellerdesk.shop.service.ShopService;
+import com.sellerdesk.subscription.service.SubscriptionService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -72,6 +73,7 @@ public class AuthService {
     private final ApplicationEventPublisher events;
     private final AppProperties appProperties;
     private final CurrentUser currentUser;
+    private final SubscriptionService subscriptionService;
     private final Clock clock;
 
     /**
@@ -84,7 +86,8 @@ public class AuthService {
                        JwtService jwtService, PasswordEncoder passwordEncoder,
                        AppUserDetailsService userDetailsService, LoginAttemptLimiter loginAttemptLimiter,
                        TransactionOperations transactions, ApplicationEventPublisher events,
-                       AppProperties appProperties, CurrentUser currentUser, Clock clock) {
+                       AppProperties appProperties, CurrentUser currentUser,
+                       SubscriptionService subscriptionService, Clock clock) {
         this.userRepository = userRepository;
         this.shopService = shopService;
         this.otpService = otpService;
@@ -96,6 +99,7 @@ public class AuthService {
         this.events = events;
         this.appProperties = appProperties;
         this.currentUser = currentUser;
+        this.subscriptionService = subscriptionService;
         this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode(new ObjectId().toHexString());
     }
@@ -140,6 +144,7 @@ public class AuthService {
         try {
             transactions.executeWithoutResult(tx -> {
                 shopService.createForOwner(shopId, userId, newShop);
+                subscriptionService.createDefaultForNewShop(shopId, userId, owner.getName());
                 userRepository.save(owner);
                 // Delivered to @TransactionalEventListener only if the commit succeeds.
                 events.publishEvent(new UserRegisteredEvent(userId, shopId, email, owner.getName()));

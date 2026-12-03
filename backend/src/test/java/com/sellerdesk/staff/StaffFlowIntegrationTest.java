@@ -346,6 +346,7 @@ class StaffFlowIntegrationTest extends MongoIntegrationTestBase {
 
     @Test
     void listOrderFiltersAndSearch() throws Exception {
+        setShopPlan(owner.shopId(), "PRO");
         StaffTestApi.Member zed = api.inviteAndAccept(owner.bearer(), uniqueEmail("zed"), "PACKER");
         StaffTestApi.Member amy = api.inviteAndAccept(owner.bearer(), uniqueEmail("amy"), "ACCOUNTANT");
         mockMvc.perform(patch("/api/v1/staff/{id}/status", amy.userId()).header("Authorization", owner.bearer())

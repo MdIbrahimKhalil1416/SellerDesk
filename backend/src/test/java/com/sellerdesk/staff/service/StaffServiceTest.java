@@ -52,7 +52,7 @@ class StaffServiceTest {
     private final StaffQueryRepository queryRepository = mock(StaffQueryRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final StaffService service = new StaffService(userService, queryRepository, currentUser,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(com.sellerdesk.subscription.service.PlanLimitGuard.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private User moderator;
 

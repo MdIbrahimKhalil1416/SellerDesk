@@ -38,6 +38,7 @@ class StaffPermissionTest extends MongoIntegrationTestBase {
     void setUp() throws Exception {
         api = new StaffTestApi(mockMvc, mailSender);
         owner = createVerifiedOwner("staffperm");
+        setShopPlan(owner.shopId(), "PRO");
         packer = api.inviteAndAccept(owner.bearer(), uniqueEmail("packer"), "PACKER");
         invitationId = api.invite(owner.bearer(), uniqueEmail("pending"), "ACCOUNTANT");
     }

@@ -21,6 +21,8 @@ import com.sellerdesk.staff.dto.InviteStaffRequest;
 import com.sellerdesk.staff.model.InvitationStatus;
 import com.sellerdesk.staff.model.StaffInvitation;
 import com.sellerdesk.staff.repository.StaffInvitationRepository;
+import com.sellerdesk.subscription.model.LimitType;
+import com.sellerdesk.subscription.service.PlanLimitGuard;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -56,6 +58,7 @@ public class InvitationService {
     private final PasswordEncoder passwordEncoder;
     private final TransactionOperations transactions;
     private final ApplicationEventPublisher events;
+    private final PlanLimitGuard planLimitGuard;
     private final Clock clock;
 
     // ==== Create =========================================================================
@@ -93,6 +96,7 @@ public class InvitationService {
                     return open; // expired: reuse it instead of a 409
                 })
                 .orElseGet(() -> newInvitation(shopId, email));
+        planLimitGuard.check(LimitType.STAFF_USERS);
         invitation.setRole(role);
         invitation.setPermissions(permissions);
         invitation.setInvitedBy(editor.userId());
@@ -125,6 +129,9 @@ public class InvitationService {
         StaffInvitation invitation = loadPending(invitationId, shopId);
         Instant now = clock.instant();
         StaffRules.checkCanResend(invitation, now);
+        if (invitation.isExpired(now)) {
+            planLimitGuard.check(LimitType.STAFF_USERS);
+        }
         return InvitationResponse.from(saveAndSend(invitation, now, shopId, currentUser.userId()));
     }
 

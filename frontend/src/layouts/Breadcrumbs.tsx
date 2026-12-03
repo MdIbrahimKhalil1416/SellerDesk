@@ -18,6 +18,7 @@ const SECTIONS: Record<string, string> = {
   expenses: 'Expenses',
   staff: 'Staff',
   settings: 'Settings',
+  subscription: 'Plan & usage',
   'audit-logs': 'Audit log',
   notifications: 'Notifications',
   design: 'Design system',

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -54,7 +55,8 @@ public class GlobalExceptionHandler {
         log.debug("{} {}: {}", ex.getStatus().value(), ex.getCode(), ex.getMessage());
         // FieldValidationException (our own field rules, same JSON as annotation-based validation)
         // and e.g. SKU_ALREADY_EXISTS carry fieldErrors; most others have an empty list.
-        ResponseEntity<ApiError> response = build(ex.getStatus(), ex.getCode(), ex.getMessage(), request, ex.getFieldErrors());
+        ResponseEntity<ApiError> response = build(ex.getStatus(), ex.getCode(), ex.getMessage(), request,
+                ex.getFieldErrors(), ex.getDetails());
         if (ex instanceof RateLimitedException rateLimited) {
             return ResponseEntity.status(response.getStatusCode())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -179,7 +181,13 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> build(HttpStatusCode status, String code, String message,
                                            HttpServletRequest request, List<ApiError.FieldError> fieldErrors) {
-        ApiError body = ApiError.of(status, code, message, request.getRequestURI(), fieldErrors);
+        return build(status, code, message, request, fieldErrors, null);
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatusCode status, String code, String message,
+                                           HttpServletRequest request, List<ApiError.FieldError> fieldErrors,
+                                           Map<String, Object> details) {
+        ApiError body = ApiError.of(status, code, message, request.getRequestURI(), fieldErrors, details);
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 }

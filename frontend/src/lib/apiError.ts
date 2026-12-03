@@ -73,3 +73,17 @@ export function fieldErrorsOf(error: unknown, rename: Record<string, string> = {
   }
   return result
 }
+
+type PlanLimitListener = (error: ApiError) => void
+const planLimitListeners = new Set<PlanLimitListener>()
+
+export function subscribePlanLimitReached(listener: PlanLimitListener): () => void {
+  planLimitListeners.add(listener)
+  return () => {
+    planLimitListeners.delete(listener)
+  }
+}
+
+export function notifyPlanLimitReached(error: ApiError): void {
+  planLimitListeners.forEach((listener) => listener(error))
+}

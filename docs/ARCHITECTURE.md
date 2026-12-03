@@ -219,7 +219,7 @@ and a `code`.
 | `AccessDeniedException`                    | 403  | `FORBIDDEN`                      |
 | `ResourceNotFoundException`                | 404  | `ORDER_NOT_FOUND`                |
 | `BusinessRuleException` (default 409)      | 409  | `INSUFFICIENT_STOCK`, `INVALID_STATUS_TRANSITION`, `PHONE_ALREADY_EXISTS` |
-| `BusinessRuleException` with explicit status | 400 / 429 | `INVALID_OTP`, `OTP_RATE_LIMITED` |
+| `BusinessRuleException` / `PlanLimitExceededException` | 400 / 402 / 429 | `INVALID_OTP`, `PLAN_LIMIT_REACHED`, `PAYMENT_FAILED`, `OTP_RATE_LIMITED` |
 | `DuplicateKeyException` (Mongo unique index) | 409 | `DUPLICATE_KEY` (mapped to a specific code where known) |
 | `OptimisticLockingFailureException`        | 409  | `CONCURRENT_MODIFICATION`        |
 | Spring MVC errors (`ErrorResponse`: unknown URL, wrong method...) | their own (404, 405, 415...) | `NOT_FOUND`, `METHOD_NOT_ALLOWED` |
@@ -249,7 +249,7 @@ and a `code`.
 | Transactions | `MongoTransactionManager` + `@Transactional` only where several documents must change together (see `SCHEMA.md` §11). |
 | Cache        | Spring Cache (in-memory, Caffeine) for the auth user lookup in `JwtAuthFilter`. In-memory means one app instance; with several instances we'd need Redis or shorter TTLs. |
 | Mail         | Spring Mail for OTP and staff invite emails. Sent after the DB work succeeds. |
-| Scheduling   | Enabled, no jobs needed in Phase 1 (OTP cleanup is done by a MongoDB TTL index). |
+| Scheduling   | Enabled: notification sweeps (`NOTIFICATIONS_JOBS_ENABLED`), courier booking reconciler/tracking sweep (`sellerdesk.courier.jobs-enabled`), and daily `00:10` Asia/Dhaka paid-subscription expiry sweep (`SUBSCRIPTION_JOBS_ENABLED`). |
 | Docs         | springdoc-openapi: Swagger UI at `/swagger-ui.html`, disabled in `prod`. |
 | Health       | Actuator: only `/actuator/health` exposed publicly; prod shows only `{"status":"UP"}`. |
 | Static files | `common/config/SpaWebConfig` serves the built React app: `/assets/**` cached 1 year, everything else `no-cache`, SPA routes → `index.html`. See §8. |
@@ -268,6 +268,8 @@ and a `code`.
 | `APP_URL`            | Public origin of the app (frontend + API); the refresh endpoint's `Origin` check. Dev default `http://localhost:5173` |
 | `PORT`               | HTTP port, set by Render; default `8080` |
 | `PLATFORM_ADMIN_EMAIL` | Seeds the single platform admin user at startup |
+| `SUBSCRIPTION_JOBS_ENABLED` | Optional switch (`true` default) for the daily subscription expiry job |
+| `SUBSCRIPTION_PAYMENT_PROVIDER` | Payment provider (`MOCK` default; any other value fails startup) |
 | `CLOUDINARY_URL`     | `cloudinary://<api_key>:<api_secret>@<cloud_name>` for product images. Required in prod. |
 
 ---

@@ -687,6 +687,16 @@ Full design: `modules/AUDIT.md` §3 (built: `audit.model.AuditLog`). Owner: `aud
 
 ---
 
+## 9g. `subscriptions`, `subscription_usage`, `plan_requests` (Phase 3)
+
+Full design: `modules/SUBSCRIPTION.md` §4 (built: `subscription.model.*`).
+
+- **`subscriptions`**: `{_id, shopId (unique), plan (FREE|STARTER|PRO), status (ACTIVE|EXPIRED), currentPeriodStart, currentPeriodEnd, changedBy, changedByName, changedAt, version, createdAt, updatedAt}`. Indexes: `{ shopId: 1 }` unique; `{ plan: 1, currentPeriodEnd: 1 }` partial (`currentPeriodEnd` exists) for the scheduled expiry sweep (documented cross-tenant system query).
+- **`subscription_usage`**: `{_id, shopId, period (YYYY-MM Asia/Dhaka), ordersCreated ($inc), expiresAt (period end + 400 days TTL)}`. Indexes: `{ shopId: 1, period: 1 }` unique; `{ expiresAt: 1 }` TTL (single-field exception).
+- **`plan_requests`**: `{_id, shopId, requestId, fromPlan, toPlan, amount (poisha), payment {provider, reference, status, paidAt, failureReason, refundReference, refundedAt}, status (PENDING_APPROVAL|APPROVED|REJECTED|PAYMENT_FAILED|CANCELLED), decidedBy, decidedByName, decidedAt, decisionNote, createdBy, createdByName, createdAt, version}`. Indexes: `{ shopId: 1, createdAt: -1 }`; `{ shopId: 1, requestId: 1 }` unique partial; `{ status: 1, createdAt: 1 }` for platform review queue (documented exception).
+
+---
+
 ## 10. Indexes: how they are created
 
 Indexes are declared on model classes (`@Indexed`, `@CompoundIndex`) and created at startup
@@ -716,9 +726,9 @@ only by `courier.repository.ShipmentRoutingRepository`, which returns ids, never
 | Order ship | order; stock (`DEDUCT`) per item; movements |
 | Order cancel (from CONFIRMED/PACKED) | order; stock (`RELEASE`); movements; customer stats |
 | Order deliver / return | order; customer stats; (return) stock `RETURN` + movements |
-| Order create | order; customer stats (and customer insert if new) |
+| Order create | order; `subscription_usage` monthly `$inc`; customer stats (and customer insert if new) |
 | Restock, manual stock adjustment | product stock; one movement (`modules/INVENTORY.md` §4) |
-| Shop registration | shop; owner user |
+| Shop registration | shop; default `FREE` subscription; owner user |
 | Staff invitation accept | new staff user; invitation `ACCEPTED` |
 | Courier status event (webhook / poll) | shipment status + event; order status, stock `DEDUCT` + movements (pickup), customer stats (delivery) (`modules/COURIER.md` §5) |
 

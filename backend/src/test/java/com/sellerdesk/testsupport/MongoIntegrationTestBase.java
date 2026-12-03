@@ -194,6 +194,18 @@ public abstract class MongoIntegrationTestBase {
         return prefix + "-" + shortId() + "@example.com";
     }
 
+    /** Moves an existing shop's subscription plan in MongoDB (useful when a test needs multiple staff/products). */
+    protected void setShopPlan(String shopId, String plan) {
+        mongoTemplate.updateFirst(
+                new org.springframework.data.mongodb.core.query.Query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("shopId")
+                                .is(new org.bson.types.ObjectId(shopId))),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("plan", plan)
+                        .set("status", "ACTIVE"),
+                "subscriptions");
+    }
+
     /** e.g. {@code Flow Fashion 3f9a1c2e}. */
     protected static String uniqueName(String prefix) {
         return prefix + " " + shortId();

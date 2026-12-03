@@ -548,6 +548,22 @@ Errors: `400 VALIDATION_FAILED`, `403 FORBIDDEN` (staff or `PLATFORM_ADMIN`), `4
 
 ---
 
+## 9e. Subscription plans (Phase 3)
+
+Full design: `modules/SUBSCRIPTION.md`. Plans (`FREE`, `STARTER`, `PRO`) and limits (`ORDERS_PER_MONTH`, `ACTIVE_PRODUCTS`, `STAFF_USERS`) come from configuration. Exceeding a limit on order create, product create/unarchive, or staff invite/re-enable returns **`402 PLAN_LIMIT_REACHED`** with `details: {limitType, limit, used, plan}`. `PLATFORM_ADMIN` → `403`.
+
+| Method | Path | Auth | Request / Response |
+|--------|------|------|--------------------|
+| GET | `/subscription` | any shop user | → `{plan, status, currentPeriodStart, currentPeriodEnd, limits, usage, pendingRequest?}` |
+| GET | `/subscription/plans` | any shop user | → `[{plan, price, limits}]` |
+| POST | `/subscription/upgrade-requests` | `SHOP_OWNER` | `{requestId (UUID), toPlan}` → `201 PlanRequestResponse` (`200` on same `requestId` replay). Audited `PLAN_UPGRADE_REQUESTED` |
+| GET | `/subscription/upgrade-requests` | `SHOP_OWNER` | `?page=0&size=20 (≤100)` → page of `PlanRequestResponse`, newest first |
+| POST | `/subscription/upgrade-requests/{id}/cancel` | `SHOP_OWNER` | Pending request only → `200 PlanRequestResponse` (`CANCELLED` + mock refund) |
+
+Errors: `400 VALIDATION_FAILED` (`toPlan` not higher), `402 PAYMENT_FAILED` / `PLAN_LIMIT_REACHED`, `403 FORBIDDEN`, `404 PLAN_REQUEST_NOT_FOUND`, `409 PLAN_REQUEST_PENDING` / `PLAN_REQUEST_NOT_PENDING`.
+
+---
+
 ## 9. Dashboard
 
 | Method | Path | Auth | Request → Response |

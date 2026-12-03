@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Circle,
+  CreditCard,
   Download,
   History,
   Image,
@@ -72,6 +73,7 @@ export const ReceiptIcon = icon(Receipt)
 export const ShieldIcon = icon(ShieldCheck)
 export const SettingsIcon = icon(Settings)
 export const HistoryIcon = icon(History)
+export const PlanIcon = icon(CreditCard)
 export const BellIcon = icon(Bell)
 
 // Actions

@@ -475,6 +475,8 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
 
         @BeforeEach
         void shopBHasAMemberAndAPendingInvitation() throws Exception {
+            setShopPlan(shopA.shopId(), "PRO");
+            setShopPlan(shopB.shopId(), "PRO");
             api = new StaffTestApi(mockMvc, mailSender);
             memberOfB = api.inviteAndAccept(shopB.bearer(), uniqueEmail("beta-member"), "PACKER");
             invitedEmailOfB = uniqueEmail("beta-invited");
@@ -1807,6 +1809,50 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
                             .content("{\"shopId\":\"" + shopB.shopId() + "\",\"flag\":\"REQUIRE_ADVANCE\",\"reason\":\"Own shop\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.riskFlag.flag").value("REQUIRE_ADVANCE"));
+        }
+    }
+
+    @Nested
+    class Subscriptions {
+
+        @Test
+        void upgradeRequestsAndUsageAreStrictlyIsolatedByShop() throws Exception {
+            String bReqId = java.util.UUID.randomUUID().toString();
+            String createdB = mockMvc.perform(post("/api/v1/subscription/upgrade-requests")
+                            .header("Authorization", shopB.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"requestId\":\"%s\",\"toPlan\":\"STARTER\"}".formatted(bReqId)))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String bId = com.jayway.jsonpath.JsonPath.read(createdB, "$.id");
+
+            // Shop A cannot cancel B's request (404) and does not see it in its list.
+            mockMvc.perform(post("/api/v1/subscription/upgrade-requests/{id}/cancel", bId)
+                            .header("Authorization", shopA.bearer()))
+                    .andExpect(status().isNotFound());
+            String listA = body(get("/api/v1/subscription/upgrade-requests").header("Authorization", shopA.bearer()));
+            assertThat(listA).doesNotContain(bId).doesNotContain(shopB.shopId());
+
+            // Orders in shop B never affect shop A's usage counter.
+            ProductTestApi products = new ProductTestApi(mockMvc);
+            String variantB = ProductTestApi.variantId(products.createOk(shopB.bearer(), "B Item", "B-SUB-1"), 0);
+            com.sellerdesk.order.OrderTestApi orders = new com.sellerdesk.order.OrderTestApi(mockMvc);
+            orders.createOrder(shopB.bearer(), variantB, 1);
+
+            mockMvc.perform(get("/api/v1/subscription").header("Authorization", shopA.bearer()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.usage.ORDERS_PER_MONTH").value(0));
+
+            // shopId in upgrade request body is ignored; belongs to shopA.
+            String aReqId = java.util.UUID.randomUUID().toString();
+            String createdA = mockMvc.perform(post("/api/v1/subscription/upgrade-requests")
+                            .header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"requestId\":\"%s\",\"toPlan\":\"STARTER\",\"shopId\":\"%s\"}"
+                                    .formatted(aReqId, shopB.shopId())))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(com.jayway.jsonpath.JsonPath.<String>read(createdA, "$.shopId")).isEqualTo(shopA.shopId());
         }
     }
 

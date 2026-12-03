@@ -27,6 +27,8 @@ import com.sellerdesk.product.model.VariantStock;
 import com.sellerdesk.product.repository.ProductQueryRepository;
 import com.sellerdesk.product.repository.ProductRepository;
 import com.sellerdesk.product.repository.ProductSort;
+import com.sellerdesk.subscription.model.LimitType;
+import com.sellerdesk.subscription.service.PlanLimitGuard;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -74,6 +76,7 @@ public class ProductService {
     private final ImageCleanupTasks cleanupTasks;
     /** Inventory (InventoryUsageChecker) and later Order answer "is this product used?". */
     private final List<ProductUsageChecker> usageCheckers;
+    private final PlanLimitGuard planLimitGuard;
     private final Clock clock;
 
     // ==== Read ===========================================================================
@@ -180,6 +183,7 @@ public class ProductService {
         }
         requireUniqueAttributes(variants);
         requireSkusFree(shopId, fieldBySku, null);
+        planLimitGuard.check(LimitType.ACTIVE_PRODUCTS);
 
         Product product = new Product();
         product.setShopId(shopId);
@@ -226,6 +230,12 @@ public class ProductService {
             details = {"name=#result.name()"})
     public ProductResponse changeStatus(String productId, ProductStatusRequest request) {
         String shopId = currentUser.shopId();
+        if (request.status() == ProductStatus.ACTIVE
+                && productRepository.findByIdAndShopId(productId, shopId)
+                        .map(p -> p.getStatus() != ProductStatus.ACTIVE)
+                        .orElse(false)) {
+            planLimitGuard.check(LimitType.ACTIVE_PRODUCTS);
+        }
         return apply(shopId, productId, request.version(), null, new Update().set("status", request.status()),
                 () -> notFoundOrStale(shopId, productId));
     }

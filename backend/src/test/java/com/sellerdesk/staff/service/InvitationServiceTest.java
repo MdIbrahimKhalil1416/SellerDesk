@@ -68,7 +68,7 @@ class InvitationServiceTest {
 
     private final InvitationService service = new InvitationService(repository, userService, authService, shopService,
             currentUser, passwordEncoder, TransactionOperations.withoutTransaction(), events,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(com.sellerdesk.subscription.service.PlanLimitGuard.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {

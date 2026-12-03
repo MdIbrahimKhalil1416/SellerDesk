@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { isApiError, notifyPlanLimitReached } from '../lib/apiError'
 import type { TokenResponse } from '../types/auth'
 import { clearAccessToken, getAccessToken, setAccessToken } from './tokenStore'
 
@@ -92,6 +93,9 @@ function isPublicAuthEndpoint(url: string | undefined): boolean {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    if (error.response?.status === 402 && isApiError(error.response.data) && error.response.data.code === 'PLAN_LIMIT_REACHED') {
+      notifyPlanLimitReached(error.response.data)
+    }
     const config = error.config as InternalAxiosRequestConfig | undefined
     const shouldRefresh =
       error.response?.status === 401 &&

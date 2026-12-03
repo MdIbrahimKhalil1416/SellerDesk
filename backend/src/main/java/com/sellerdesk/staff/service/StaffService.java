@@ -18,6 +18,8 @@ import com.sellerdesk.staff.dto.StaffRow;
 import com.sellerdesk.staff.dto.StaffStatusRequest;
 import com.sellerdesk.staff.dto.UpdateStaffRequest;
 import com.sellerdesk.staff.repository.StaffQueryRepository;
+import com.sellerdesk.subscription.model.LimitType;
+import com.sellerdesk.subscription.service.PlanLimitGuard;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -50,6 +52,7 @@ public class StaffService {
     private final UserService userService;
     private final StaffQueryRepository queryRepository;
     private final CurrentUser currentUser;
+    private final PlanLimitGuard planLimitGuard;
     private final Clock clock;
 
     // ==== Read ===========================================================================
@@ -143,6 +146,9 @@ public class StaffService {
         UserStatus status = UserStatus.valueOf(request.status());
         if (target.getStatus() == status) {
             return toResponse(target, shopId);
+        }
+        if (status == UserStatus.ACTIVE) {
+            planLimitGuard.check(LimitType.STAFF_USERS);
         }
         User saved = userService.changeStatus(target, status);
         log.info("Shop {}: user {} set user {} to {}", shopId, editor.userId(), userId, status);
