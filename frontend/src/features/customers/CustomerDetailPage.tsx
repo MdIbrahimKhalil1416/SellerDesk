@@ -10,6 +10,7 @@ import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard'
 import type { Customer, CustomerAddress } from '../../types/customer'
 import { usePermissions } from '../auth/usePermissions'
 import { AddressDialog } from './components/AddressDialog'
+import { CustomerRiskSection } from './components/CustomerRiskSection'
 import { CustomerStatusBadge, TagChips } from './components/CustomerStatusBadge'
 import { ProfileFields } from './components/ProfileFields'
 import {
@@ -84,6 +85,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
       )}
 
       <StatsTiles customer={customer} />
+      <CustomerRiskSection customer={customer} />
       <AddressesSection customer={customer} canEdit={canEdit} />
     </div>
   )

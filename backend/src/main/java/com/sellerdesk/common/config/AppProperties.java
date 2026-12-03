@@ -1,5 +1,6 @@
 package com.sellerdesk.common.config;
 
+import com.sellerdesk.customer.model.RiskRuleCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -9,6 +10,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.EnumMap;
+import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -37,7 +40,8 @@ public record AppProperties(
         @Valid @NotNull Jwt jwt,
         @Valid @NotNull Mail mail,
         @Valid @NotNull RefreshCookie refreshCookie,
-        @Valid @NotNull Audit audit) {
+        @Valid @NotNull Audit audit,
+        @Valid @NotNull Risk risk) {
 
     public record Jwt(
             @NotBlank @Size(min = 32, message = "must be at least 32 characters") String secret,
@@ -78,6 +82,61 @@ public record AppProperties(
 
         public static Audit defaults() {
             return new Audit(true, Duration.ofDays(365), 1000);
+        }
+    }
+
+    /** Customer risk scoring settings (docs/modules/RISK.md §6). */
+    public record Risk(
+            @Min(1) int minFinished,
+            @Min(0) long highCodAmount,
+            @Min(1) int openOrdersLimit,
+            @Min(1) int recentReturnDays,
+            @Valid @NotNull Thresholds thresholds,
+            @NotNull Map<RiskRuleCode, Integer> weights,
+            @Valid @NotNull Rates rates) {
+
+        public record Thresholds(@Min(1) @Max(99) int medium, @Min(2) @Max(100) int high) {
+            @AssertTrue(message = "risk medium threshold must be strictly less than high threshold")
+            public boolean isOrdered() {
+                return medium < high;
+            }
+        }
+
+        public record Rates(
+                @Min(1) @Max(100) int rtoHighPercent,
+                @Min(1) @Max(100) int rtoMediumPercent,
+                @Min(1) @Max(100) int cancelHighPercent) {
+        }
+
+        @AssertTrue(message = "every scored risk rule must have a weight between 0 and 100")
+        public boolean isWeightsValid() {
+            if (weights == null) {
+                return false;
+            }
+            for (RiskRuleCode code : RiskRuleCode.SCORED_RULES) {
+                Integer w = weights.get(code);
+                if (w == null || w < 0 || w > 100) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        public int weightOf(RiskRuleCode code) {
+            return weights == null ? 0 : weights.getOrDefault(code, 0);
+        }
+
+        public static Risk defaults() {
+            EnumMap<RiskRuleCode, Integer> w = new EnumMap<>(RiskRuleCode.class);
+            w.put(RiskRuleCode.RTO_RATE_HIGH, 40);
+            w.put(RiskRuleCode.RTO_RATE_MEDIUM, 20);
+            w.put(RiskRuleCode.CANCEL_RATE_HIGH, 15);
+            w.put(RiskRuleCode.NEW_CUSTOMER, 10);
+            w.put(RiskRuleCode.HIGH_COD, 15);
+            w.put(RiskRuleCode.NO_ADVANCE_HIGH_COD, 10);
+            w.put(RiskRuleCode.OPEN_ORDERS, 10);
+            w.put(RiskRuleCode.RECENT_RETURN, 10);
+            return new Risk(2, 500_000L, 2, 30, new Thresholds(30, 60), Map.copyOf(w), new Rates(50, 25, 50));
         }
     }
 }

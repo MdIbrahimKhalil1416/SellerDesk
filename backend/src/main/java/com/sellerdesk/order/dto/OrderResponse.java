@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.sellerdesk.common.dto.AddressDto;
 import com.sellerdesk.order.model.OrderSource;
 import com.sellerdesk.order.model.OrderStatus;
+import com.sellerdesk.order.model.RiskSnapshot;
 import com.sellerdesk.order.service.OrderAction;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -34,6 +35,7 @@ public record OrderResponse(
         String returnReason,
         List<StatusChange> statusHistory,
         List<OrderAction> allowedActions,
+        @JsonInclude(JsonInclude.Include.NON_NULL) RiskSnapshot riskSnapshot,
         Actor createdBy,
         long version,
         Instant createdAt,

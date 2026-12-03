@@ -87,6 +87,8 @@ public class Customer extends AuditableDocument {
 
     private CustomerStats stats = CustomerStats.empty();
 
+    private RiskFlag riskFlag;
+
     /** Guards profile edits and status changes only (docs/modules/CUSTOMER.md §1). */
     @Version
     private Long version;

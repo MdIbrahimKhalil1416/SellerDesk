@@ -326,6 +326,7 @@ Full design: `modules/CUSTOMER.md` §2 (built: `customer.model.Customer`).
 | `stats.cancelledOrders` | Int32 | Y | |
 | `stats.totalSpent` | Int64 | Y | poisha, sum of delivered order totals |
 | `stats.lastOrderAt` | Date | N | |
+| `riskFlag` | Object | N | Phase 3 (`modules/RISK.md`): `{flag: REQUIRE_ADVANCE\|BLOCKED, reason, setBy, setByName, setAt}`; unset when `NONE` |
 | `version`, `createdAt`, `updatedAt`, `createdBy` | | Y | `version` guards profile and status edits only |
 
 **Indexes:**
@@ -372,6 +373,7 @@ Full design: `modules/ORDER.md` §2–§4 (built: `order.model.Order`). Summary:
 | `note` | String | N | internal note, ≤ 1000 |
 | `shipping.courierName`, `shipping.trackingId` | String | N | typed at `/ship`, or set by the courier module at pickup (courier name, tracking code) |
 | `cancelReason`, `returnReason` | String | N | |
+| `riskSnapshot` | Object | N | Phase 3 (`modules/RISK.md`): `{score, level, reasons[{code, weight}], flag, rulesVersion}`, written once at create |
 | `deliveredAt`, `returnedAt`, `cancelledAt` | Date | N | when the order reached that final status (set by the transition; older orders backfilled once from `statusHistory`); analytics date ranges |
 | `createdBy`, `createdByName` | | Y | |
 | `version`, `createdAt`, `updatedAt` | | Y | |
@@ -401,6 +403,7 @@ database that still has them can drop them (`db.orders.dropIndex(name)`), nothin
 - `{ shopId: 1, "items.productId": 1 }`: "is this product used?".
 - `{ shopId: 1, deliveredAt: 1 }`, `{ shopId: 1, returnedAt: 1 }`, partial (field exists): analytics
   "delivered / returned in a range" (`modules/ANALYTICS.md`).
+- `{ shopId: 1, customerId: 1, status: 1 }` and `{ shopId: 1, customerId: 1, returnedAt: -1 }` partial (`returnedAt` exists): customer risk counts (`modules/RISK.md`).
 
 ### Status transitions and side effects
 

@@ -1,7 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { customersApi } from '../../api/customers'
-import type { AddressRequest, CreateCustomerRequest, Customer, CustomerListParams, CustomerStatus, UpdateCustomerRequest } from '../../types/customer'
+import type {
+  AddressRequest,
+  CreateCustomerRequest,
+  Customer,
+  CustomerListParams,
+  CustomerStatus,
+  RiskFlagRequest,
+  UpdateCustomerRequest,
+} from '../../types/customer'
 
 /** Cache keys. Everything under ['customers'] belongs to this feature. */
 export const customerKeys = {
@@ -10,6 +18,7 @@ export const customerKeys = {
   list: (params: CustomerListParams) => [...customerKeys.lists(), params] as const,
   tags: () => [...customerKeys.all, 'tags'] as const,
   detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
+  risk: (id: string) => [...customerKeys.all, 'risk', id] as const,
 }
 
 export function useCustomerList(params: CustomerListParams) {
@@ -68,4 +77,24 @@ export function useSaveAddress(id: string) {
 export function useRemoveAddress(id: string) {
   const store = useStoreCustomer()
   return useMutation({ mutationFn: (addressId: string) => customersApi.removeAddress(id, addressId), onSuccess: store })
+}
+
+export function useCustomerRisk(id: string | undefined) {
+  return useQuery({
+    queryKey: customerKeys.risk(id ?? ''),
+    queryFn: () => customersApi.getRisk(id ?? ''),
+    enabled: !!id,
+  })
+}
+
+export function useSetRiskFlag(id: string) {
+  const queryClient = useQueryClient()
+  const store = useStoreCustomer()
+  return useMutation({
+    mutationFn: (body: RiskFlagRequest) => customersApi.setRiskFlag(id, body),
+    onSuccess: (customer) => {
+      store(customer)
+      void queryClient.invalidateQueries({ queryKey: customerKeys.risk(id) })
+    },
+  })
 }

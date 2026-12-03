@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { ResourceError } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { RiskBadge } from '../../components/ui/RiskBadge'
 import { DetailSkeleton } from '../../components/ui/Skeleton'
 import { useBreadcrumb } from '../../layouts/breadcrumbStore'
 import { getApiError } from '../../lib/apiError'
@@ -323,7 +324,10 @@ function CustomerSection({ order, linkToCustomer }: { order: Order; linkToCustom
   const a = order.customer.address
   return (
     <section className="rounded-lg border border-border bg-surface p-4 text-sm sm:p-5">
-      <h2 className="font-semibold text-fg">Customer</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold text-fg">Customer</h2>
+        {order.riskSnapshot && <RiskBadge level={order.riskSnapshot.level} score={order.riskSnapshot.score} />}
+      </div>
       <p className="mt-2 font-medium text-fg">
         {linkToCustomer ? (
           <Link to={`/customers/${order.customer.id}`} className="hover:text-primary">

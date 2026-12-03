@@ -1,3 +1,4 @@
+import type { RiskFlagType, RiskLevel } from './customer'
 import type { Address, DeliveryZone } from './shop'
 
 /** Mirrors com.sellerdesk.order.model.OrderStatus (docs/modules/ORDER.md §4). */
@@ -63,6 +64,13 @@ export interface Order {
   statusHistory: StatusChange[]
   /** What the current user may do now (legal for the status AND permitted). */
   allowedActions: OrderAction[]
+  riskSnapshot?: {
+    score: number
+    level: RiskLevel
+    reasons: Array<{ code: string; weight: number }>
+    flag: RiskFlagType
+    rulesVersion: string
+  } | null
   createdBy: Actor
   version: number
   createdAt: string

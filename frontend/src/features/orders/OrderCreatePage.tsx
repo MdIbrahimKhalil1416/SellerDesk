@@ -7,6 +7,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { MoneyInput } from '../../components/ui/MoneyInput'
+import { RiskBadge } from '../../components/ui/RiskBadge'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { TextArea } from '../../components/ui/TextArea'
@@ -99,6 +100,22 @@ export function OrderCreatePage() {
   const chargePoisha = parseOptionalTaka(chargeText)
   const advancePoisha = parseOptionalTaka(advancePaid)
   const preview = previewTotals(lines, discountPoisha ?? 0, chargePoisha ?? 0, advancePoisha ?? 0)
+
+  // ---- Live risk preview (debounced) ---------------------------------------------------
+  const debouncedCod = useDebouncedValue(preview.codAmount, 300)
+  const debouncedAdvance = useDebouncedValue(advancePoisha ?? 0, 300)
+  const riskQuery = useQuery({
+    queryKey: ['orders', 'risk-preview', customer?.id ?? null, normalizedPhone ?? null, debouncedCod, debouncedAdvance],
+    queryFn: () =>
+      customersApi.previewRisk({
+        ...(customer?.id ? { customerId: customer.id } : { phone: normalizedPhone ?? undefined }),
+        codAmount: debouncedCod,
+        advancePaid: debouncedAdvance,
+      }),
+    enabled: Boolean(customer?.id || normalizedPhone),
+    retry: false,
+    staleTime: 10_000,
+  })
 
   const dirty = !saved && (phone.trim() !== '' || lines.length > 0)
   const guard = useUnsavedChangesGuard(dirty && !create.isPending)
@@ -322,6 +339,37 @@ export function OrderCreatePage() {
 
         {/* ---- Money + preview ---- */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          {(riskQuery.isFetching || riskQuery.data) && (
+            <section className="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-semibold text-fg">Customer risk</h2>
+                {riskQuery.data && <RiskBadge level={riskQuery.data.level} score={riskQuery.data.score} />}
+              </div>
+              {riskQuery.data?.flag === 'BLOCKED' && (
+                <Alert tone="error">This customer is blocked from placing new orders.</Alert>
+              )}
+              {riskQuery.data?.flag === 'REQUIRE_ADVANCE' && (
+                <Alert tone="warning">Advance payment of at least the delivery charge is required for this customer.</Alert>
+              )}
+              {riskQuery.isFetching && !riskQuery.data ? (
+                <p className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+                  <Spinner /> Checking risk…
+                </p>
+              ) : riskQuery.data && riskQuery.data.reasons.length === 0 ? (
+                <p className="text-xs text-fg-muted">No risk factors triggered.</p>
+              ) : riskQuery.data ? (
+                <ul className="space-y-1 text-xs text-fg-muted">
+                  {riskQuery.data.reasons.map((r) => (
+                    <li key={r.code} className="flex items-baseline justify-between gap-2">
+                      <span>{r.text}</span>
+                      {r.weight > 0 && <span className="shrink-0 tabular-nums font-medium text-fg">+{r.weight}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          )}
+
           <section className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
             <h2 className="font-semibold text-fg">Payment</h2>
             <MoneyInput

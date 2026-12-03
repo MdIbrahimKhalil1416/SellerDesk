@@ -99,6 +99,28 @@ sellerdesk:
     enabled: ${AUDIT_ENABLED:true}
     retention: ${AUDIT_RETENTION:P365D}
     queue-capacity: 1000
+  # Customer risk scoring (docs/modules/RISK.md §6).
+  risk:
+    min-finished: 2
+    high-cod-amount: 500000
+    open-orders-limit: 2
+    recent-return-days: 30
+    thresholds:
+      medium: 30
+      high: 60
+    weights:
+      RTO_RATE_HIGH: 40
+      RTO_RATE_MEDIUM: 20
+      CANCEL_RATE_HIGH: 15
+      NEW_CUSTOMER: 10
+      HIGH_COD: 15
+      NO_ADVANCE_HIGH_COD: 10
+      OPEN_ORDERS: 10
+      RECENT_RETURN: 10
+    rates:
+      rto-high-percent: 50
+      rto-medium-percent: 25
+      cancel-high-percent: 50
   # Notifications (docs/modules/NOTIFICATIONS.md §3). Durations ISO-8601, cron in Asia/Dhaka.
   notifications:
     jobs-enabled: ${NOTIFICATIONS_JOBS_ENABLED:true}

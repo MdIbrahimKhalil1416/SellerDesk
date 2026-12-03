@@ -11,6 +11,8 @@ const ORDER_ERROR_MESSAGES: Record<string, string> = {
   NOT_FOUND: 'This order, customer or product no longer exists.',
   FORBIDDEN: 'You do not have permission to do this.',
   VALIDATION_FAILED: 'Some fields are not valid. Please check the highlighted fields.',
+  RISK_ADVANCE_REQUIRED: 'This customer requires an advance payment of at least the delivery charge.',
+  RISK_CUSTOMER_BLOCKED: 'This customer is blocked from placing new orders. Ask the shop owner to review their risk flag.',
 }
 
 /** INSUFFICIENT_STOCK is left to the caller: its message names the short SKUs. */

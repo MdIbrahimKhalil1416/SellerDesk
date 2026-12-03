@@ -1752,6 +1752,64 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
         }
     }
 
+    @Nested
+    class Risk {
+
+        @Test
+        void crossShopCustomerRiskAndFlagReturn404AndSamePhoneIsIsolated() throws Exception {
+            // Create customer in shop B with the same phone and high return history in B's stats.
+            String sharedPhone = "01755556666";
+            String bCustJson = mockMvc.perform(post("/api/v1/customers").header("Authorization", shopB.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Shop B Buyer\",\"phone\":\"" + sharedPhone + "\",\"tags\":[],\"addresses\":[]}"))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String bCustId = com.jayway.jsonpath.JsonPath.read(bCustJson, "$.id");
+
+            mongoTemplate.getCollection("customers").updateOne(
+                    new org.bson.Document("_id", new org.bson.types.ObjectId(bCustId)),
+                    new org.bson.Document("$set", new org.bson.Document("stats.totalOrders", 5)
+                            .append("stats.deliveredOrders", 1)
+                            .append("stats.returnedOrders", 4)));
+
+            // Shop A calling B's customerId on GET risk, PUT risk-flag, POST preview -> 404; B unchanged.
+            assertHiddenFromOtherShop("/api/v1/customers/" + bCustId + "/risk");
+            mockMvc.perform(put("/api/v1/customers/{id}/risk-flag", bCustId).header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"flag\":\"BLOCKED\",\"reason\":\"Cross shop\"}"))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(post("/api/v1/risk/preview").header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"customerId\":\"" + bCustId + "\",\"codAmount\":10000,\"advancePaid\":0}"))
+                    .andExpect(status().isNotFound());
+
+            org.bson.Document storedB = mongoTemplate.findById(
+                    new org.bson.types.ObjectId(bCustId), org.bson.Document.class, "customers");
+            assertThat(storedB.get("riskFlag")).isNull();
+
+            // Same phone in shop A sees a brand new customer (no B data leaked).
+            String previewA = body(post("/api/v1/risk/preview").header("Authorization", shopA.bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"phone\":\"" + sharedPhone + "\",\"codAmount\":10000,\"advancePaid\":0}"));
+            assertThat(com.jayway.jsonpath.JsonPath.<Integer>read(previewA, "$.score")).isEqualTo(10); // NEW_CUSTOMER only
+            assertThat(previewA).doesNotContain("RTO_RATE_HIGH");
+
+            // shopId in flag body is ignored (B still unaffected; A's own customer gets flagged).
+            String aCustJson = mockMvc.perform(post("/api/v1/customers").header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Shop A Buyer\",\"phone\":\"01755557777\",\"tags\":[],\"addresses\":[]}"))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String aCustId = com.jayway.jsonpath.JsonPath.read(aCustJson, "$.id");
+
+            mockMvc.perform(put("/api/v1/customers/{id}/risk-flag", aCustId).header("Authorization", shopA.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"shopId\":\"" + shopB.shopId() + "\",\"flag\":\"REQUIRE_ADVANCE\",\"reason\":\"Own shop\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.riskFlag.flag").value("REQUIRE_ADVANCE"));
+        }
+    }
+
     // ---- helpers ----------------------------------------------------------------------
 
     /**

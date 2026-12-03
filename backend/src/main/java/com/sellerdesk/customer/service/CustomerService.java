@@ -1,21 +1,27 @@
 package com.sellerdesk.customer.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.common.dto.AddressDto;
 import com.sellerdesk.common.dto.PageResponse;
 import com.sellerdesk.common.error.FieldValidationException;
 import com.sellerdesk.common.phone.BdPhone;
 import com.sellerdesk.common.security.CurrentUser;
+import com.sellerdesk.common.security.SystemActor;
 import com.sellerdesk.customer.dto.AddressRequest;
 import com.sellerdesk.customer.dto.CreateCustomerRequest;
 import com.sellerdesk.customer.dto.CustomerResponse;
 import com.sellerdesk.customer.dto.CustomerStatusRequest;
 import com.sellerdesk.customer.dto.CustomerSummary;
+import com.sellerdesk.customer.dto.RiskFlagRequest;
 import com.sellerdesk.customer.dto.TagCount;
 import com.sellerdesk.customer.dto.UpdateCustomerRequest;
 import com.sellerdesk.customer.model.Customer;
 import com.sellerdesk.customer.model.CustomerAddress;
 import com.sellerdesk.customer.model.CustomerStats;
 import com.sellerdesk.customer.model.CustomerStatus;
+import com.sellerdesk.customer.model.RiskFlag;
+import com.sellerdesk.customer.model.RiskFlagType;
 import com.sellerdesk.customer.repository.CustomerQueryRepository;
 import com.sellerdesk.customer.repository.CustomerRepository;
 import java.time.Clock;
@@ -174,6 +180,35 @@ public class CustomerService {
         return applyVersioned(shopId, customerId, request.version(), new Update().set("status", request.status()));
     }
 
+    /** Owner-only manual risk override (docs/modules/RISK.md §5). */
+    @Audited(action = AuditAction.CUSTOMER_RISK_FLAG_SET, targetType = "CUSTOMER", targetId = "#customerId",
+            condition = "#request.flag().name() != 'NONE'",
+            summary = "'Customer risk flag set to ' + #request.flag().name()",
+            details = {"flag=#request.flag().name()", "reason=#request.reason()"})
+    @Audited(action = AuditAction.CUSTOMER_RISK_FLAG_CLEARED, targetType = "CUSTOMER", targetId = "#customerId",
+            condition = "#request.flag().name() == 'NONE'",
+            summary = "'Customer risk flag cleared'")
+    public CustomerResponse setRiskFlag(String customerId, RiskFlagRequest request) {
+        String shopId = currentUser.shopId();
+        requireValidId(customerId);
+        String reason = blankToNull(request.reason());
+        if (request.flag() != RiskFlagType.NONE && reason == null) {
+            throw new FieldValidationException("reason", "is required when setting a risk flag");
+        }
+        Customer existing = load(shopId, customerId);
+        Update update;
+        if (request.flag() == RiskFlagType.NONE) {
+            update = new Update().unset("riskFlag");
+        } else {
+            String actorId = currentUser.userId();
+            String actorName = currentUser.systemActor().map(SystemActor::name)
+                    .orElseGet(() -> currentUser.details().name());
+            update = new Update().set("riskFlag",
+                    new RiskFlag(request.flag(), reason, actorId, actorName, Instant.now(clock)));
+        }
+        return applyVersioned(shopId, customerId, existing.getVersion(), update);
+    }
+
     // ==== Addresses ======================================================================
 
     public CustomerResponse addAddress(String customerId, AddressRequest request) {
@@ -259,6 +294,16 @@ public class CustomerService {
     /** Order create with a {@code customerId}: 404 if unknown or of another shop. */
     public OrderCustomer getForOrder(String customerId) {
         return toOrderCustomer(load(currentUser.shopId(), customerId));
+    }
+
+    /** Optional lookup in the current shop by phone (normalizes format); empty if new phone. */
+    public Optional<Customer> findByNormalizedPhone(String normalizedPhone) {
+        return customerRepository.findByShopIdAndPhone(currentUser.shopId(), normalizedPhone);
+    }
+
+    /** Loads a customer in the current shop, or 404 if unknown or belonging to another shop. */
+    public Customer loadInShop(String customerId) {
+        return load(currentUser.shopId(), customerId);
     }
 
     /** {@code totalOrders + 1}, {@code lastOrderAt = max(lastOrderAt, createdAt)}. Inside Order's transaction. */
@@ -375,8 +420,10 @@ public class CustomerService {
     }
 
     private static OrderCustomer toOrderCustomer(Customer c) {
+        RiskFlagType flag = c.getRiskFlag() != null && c.getRiskFlag().getFlag() != null
+                ? c.getRiskFlag().getFlag() : RiskFlagType.NONE;
         return new OrderCustomer(c.getId(), c.getName(), c.getPhone(), c.getStatus(),
-                CustomerMapper.defaultAddress(c).map(CustomerMapper::toAddress).orElse(null));
+                CustomerMapper.defaultAddress(c).map(CustomerMapper::toAddress).orElse(null), flag);
     }
 
     private static void applyProfile(Customer target, String name, String phone, String altPhone,

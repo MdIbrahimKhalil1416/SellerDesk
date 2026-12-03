@@ -21,7 +21,8 @@ public final class TestFixtures {
                 new AppProperties.Jwt(jwtSecret, Duration.ofMinutes(15), Duration.ofDays(30)),
                 new AppProperties.Mail("SellerDesk <no-reply@test.local>"),
                 new AppProperties.RefreshCookie("Strict", false),
-                AppProperties.Audit.defaults());
+                AppProperties.Audit.defaults(),
+                AppProperties.Risk.defaults());
     }
 
     public static AppProperties properties() {

@@ -219,7 +219,8 @@ class AuditAspectTest {
     @Test
     void disabledPropertySkipsAuditing() throws Throwable {
         AppProperties disabled = new AppProperties(properties.appUrl(), properties.jwt(), properties.mail(),
-                properties.refreshCookie(), new AppProperties.Audit(false, Duration.ofDays(365), 1000));
+                properties.refreshCookie(), new AppProperties.Audit(false, Duration.ofDays(365), 1000),
+                properties.risk());
         AuditAspect aspect = new AuditAspect(disabled, writer, Runnable::run, CLOCK, meterRegistry);
         ProceedingJoinPoint pjp = joinPoint("createExpense", new Object[] { "exp-1", "x" }, "ok");
 

@@ -6,6 +6,9 @@ import type {
   CustomerListParams,
   CustomerStatus,
   CustomerSummary,
+  RiskFlagRequest,
+  RiskPreviewRequest,
+  RiskResponse,
   TagCount,
   UpdateCustomerRequest,
 } from '../types/customer'
@@ -70,6 +73,21 @@ export const customersApi = {
 
   async removeAddress(id: string, addressId: string): Promise<Customer> {
     const { data } = await api.delete<Customer>(addressPath(id, addressId))
+    return data
+  },
+
+  async previewRisk(body: RiskPreviewRequest): Promise<RiskResponse> {
+    const { data } = await api.post<RiskResponse>('/api/v1/risk/preview', body)
+    return data
+  },
+
+  async getRisk(id: string): Promise<RiskResponse> {
+    const { data } = await api.get<RiskResponse>(`${path(id)}/risk`)
+    return data
+  },
+
+  async setRiskFlag(id: string, body: RiskFlagRequest): Promise<Customer> {
+    const { data } = await api.put<Customer>(`${path(id)}/risk-flag`, body)
     return data
   },
 }

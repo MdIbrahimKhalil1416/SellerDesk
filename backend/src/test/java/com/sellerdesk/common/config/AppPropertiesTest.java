@@ -66,12 +66,32 @@ class AppPropertiesTest {
         assertThat(validator.validate(valid)).isEmpty();
     }
 
+    @org.junit.jupiter.api.Test
+    void riskRejectsInvalidThresholdsAndOutOfRangeWeights() {
+        AppProperties.Risk defaults = AppProperties.Risk.defaults();
+        assertThat(validator.validate(defaults)).isEmpty();
+
+        AppProperties.Risk invertedThresholds = new AppProperties.Risk(
+                defaults.minFinished(), defaults.highCodAmount(), defaults.openOrdersLimit(),
+                defaults.recentReturnDays(), new AppProperties.Risk.Thresholds(60, 60),
+                defaults.weights(), defaults.rates());
+        assertThat(validator.validate(invertedThresholds)).isNotEmpty();
+
+        var badWeights = new java.util.EnumMap<>(defaults.weights());
+        badWeights.put(com.sellerdesk.customer.model.RiskRuleCode.HIGH_COD, 101);
+        AppProperties.Risk overWeight = new AppProperties.Risk(
+                defaults.minFinished(), defaults.highCodAmount(), defaults.openOrdersLimit(),
+                defaults.recentReturnDays(), defaults.thresholds(), badWeights, defaults.rates());
+        assertThat(validator.validate(overWeight)).isNotEmpty();
+    }
+
     private Set<ConstraintViolation<AppProperties>> appUrlViolations(String appUrl) {
         AppProperties properties = new AppProperties(appUrl,
                 new AppProperties.Jwt("x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30)),
                 new AppProperties.Mail("SellerDesk <no-reply@sellerdesk.app>"),
                 new AppProperties.RefreshCookie("Strict", false),
-                AppProperties.Audit.defaults());
+                AppProperties.Audit.defaults(),
+                AppProperties.Risk.defaults());
         return validator.validateProperty(properties, "appUrl");
     }
 }

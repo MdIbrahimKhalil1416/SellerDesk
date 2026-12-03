@@ -38,7 +38,7 @@ public class OrderMapper {
                         AddressDto.from(o.getCustomer().address())),
                 items, o.getSubtotal(), o.getDiscount(), o.getDeliveryCharge(), o.getTotal(), o.getAdvancePaid(),
                 o.getCodAmount(), o.getNote(), shipping, o.getCancelReason(), o.getReturnReason(), history,
-                allowedActions(o), new OrderResponse.Actor(o.getCreatedBy(), o.getCreatedByName()),
+                allowedActions(o), o.getRiskSnapshot(), new OrderResponse.Actor(o.getCreatedBy(), o.getCreatedByName()),
                 o.getVersion() == null ? 0 : o.getVersion(), o.getCreatedAt(), o.getUpdatedAt());
     }
 

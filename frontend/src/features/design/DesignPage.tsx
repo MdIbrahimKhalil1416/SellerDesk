@@ -15,6 +15,7 @@ import { MoneyInput } from '../../components/ui/MoneyInput'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { PasswordField } from '../../components/ui/PasswordField'
+import { RiskBadge } from '../../components/ui/RiskBadge'
 import { Select } from '../../components/ui/Select'
 import { DetailSkeleton, ListSkeleton, StatSkeleton } from '../../components/ui/Skeleton'
 import { Spinner } from '../../components/ui/Spinner'
@@ -196,6 +197,9 @@ function Gallery() {
           <StatusPill tone="success">Delivered</StatusPill>
           <StatusPill tone="warning">Low stock</StatusPill>
           <StatusPill tone="danger">Cancelled</StatusPill>
+          <RiskBadge level="LOW" score={10} />
+          <RiskBadge level="MEDIUM" score={40} />
+          <RiskBadge level="HIGH" score={75} />
           <Avatar name="Rahim Khan" />
           <Spinner className="text-primary" />
         </Row>

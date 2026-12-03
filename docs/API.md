@@ -161,6 +161,9 @@ Full design: `modules/CUSTOMER.md`. Phones in any accepted Bangladeshi format (`
 | PUT | `/customers/{id}/addresses/{addressId}` | `CUSTOMER_EDIT` | `AddressRequest` → `CustomerResponse` |
 | DELETE | `/customers/{id}/addresses/{addressId}` | `CUSTOMER_EDIT` | → `CustomerResponse`; the oldest remaining address becomes default if needed |
 | GET | `/customers/{id}/orders` | `CUSTOMER_VIEW` + `ORDER_VIEW` | → page of `OrderSummary` (built with the Order module) |
+| GET | `/customers/{id}/risk` | `CUSTOMER_VIEW` | → `RiskResponse {score, level (LOW\|MEDIUM\|HIGH), reasons[{code, weight, text}], flag (NONE\|REQUIRE_ADVANCE\|BLOCKED), computedAt}` (Phase 3, `modules/RISK.md`) |
+| PUT | `/customers/{id}/risk-flag` | `SHOP_OWNER` role | `{flag: NONE\|REQUIRE_ADVANCE\|BLOCKED, reason?}` → `CustomerResponse` (with `riskFlag`). Audited |
+| POST | `/risk/preview` | `ORDER_CREATE` | `{customerId?, phone?, codAmount, advancePaid}` (one of `customerId`/`phone`) → `RiskResponse`. Unknown phone scores as new customer |
 
 No delete in Phase 1 (orders reference customers): archive instead. `isDefault: true` moves the
 default mark; `false` keeps the current default. Address changes and order counters do not change
@@ -188,7 +191,7 @@ The body of `confirm`, `pack`, `ship` and `deliver` is optional (`note` ≤ 500)
 
 | Method | Path | Auth | Request → Response |
 |--------|------|------|--------------------|
-| POST | `/orders` | `ORDER_CREATE` | `CreateOrderRequest` (below) → `201 OrderResponse` (`PENDING`). Same `requestId` again → `200` with the existing order; with a different body → `409 REQUEST_ID_REUSED`. |
+| POST | `/orders` | `ORDER_CREATE` | `CreateOrderRequest` (below) → `201 OrderResponse` (`PENDING`). Same `requestId` again → `200` with the existing order; with a different body → `409 REQUEST_ID_REUSED`. Enforces customer `riskFlag`: `409 RISK_ADVANCE_REQUIRED` / `409 RISK_CUSTOMER_BLOCKED` |
 | GET | `/orders` | `ORDER_VIEW` | `?status=` (repeatable) `&source=&from=&to=` (Asia/Dhaka dates, inclusive) `&q=` (order number `SD-1042` / `1042`, or full phone) `&sort=createdAt,desc\|createdAt,asc&page=&size=` → page of `OrderSummary {id, orderNumber, status, source, customerId, customerName, customerPhone, district, zone, itemCount (units), total, codAmount, createdAt}`. Sorted by `createdAt` then `_id` (stable paging). Unknown `status`/`source`/`sort`, a bad date, `from` after `to`, or a `q` that is neither an order number nor a phone → `400 VALIDATION_FAILED`. |
 | GET | `/orders/{id}` | `ORDER_VIEW` | → `OrderResponse` (customer snapshot, items, money fields, shipping, reasons, statusHistory, `allowedActions`, createdBy, version) |
 | PUT | `/orders/{id}` | `ORDER_EDIT` | `{customerName?, deliveryAddress, items, deliveryCharge?, discount?, advancePaid?, source, note?, version}` → `OrderResponse`. **`PENDING` only**, full replace; the customer cannot change. Else `409 ORDER_NOT_EDITABLE`; stale `version` → `409 CONCURRENT_MODIFICATION`. |
@@ -207,7 +210,7 @@ transition to the status the order already has → `200`, nothing changes.
 
 `OrderResponse`: `{id, orderNumber, status, source, customer{id, name, phone, address}, items[{productId,
 variantId, sku, productName, variantName, unitPrice, quantity, lineTotal, returnedRestocked, returnableQuantity,
-available*}],
+available*, unitCost*}], ..., riskSnapshot?{score, level, reasons[{code, weight}], flag, rulesVersion}, ...}`
 subtotal, discount, deliveryCharge, total, advancePaid, codAmount, note, shipping{courierName, trackingId},
 cancelReason, returnReason, statusHistory[{from, to, at, by{id, name}, note}], allowedActions, createdBy{id,
 name}, version, createdAt, updatedAt}`. `*` `available` (live stock) only with `STOCK_VIEW` and only while

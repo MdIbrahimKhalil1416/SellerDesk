@@ -480,9 +480,8 @@ class OrderIntegrationTest extends MongoIntegrationTestBase {
             }
 
             List<String> codes = runInParallel(orderIds.size(), i -> {
-                String body = orders.action(owner.bearer(), orderIds.get(i), "confirm").andReturn().getResponse()
-                        .getContentAsString();
-                return body.contains("\"code\"") ? JsonPath.read(body, "$.code") : "OK";
+                var res = orders.action(owner.bearer(), orderIds.get(i), "confirm").andReturn().getResponse();
+                return res.getStatus() >= 400 ? JsonPath.read(res.getContentAsString(), "$.code") : "OK";
             });
 
             assertThat(codes).filteredOn("OK"::equals).hasSize(1);

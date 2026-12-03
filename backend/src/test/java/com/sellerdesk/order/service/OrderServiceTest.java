@@ -90,9 +90,12 @@ class OrderServiceTest {
     @SuppressWarnings("unchecked")
     private final org.springframework.beans.factory.ObjectProvider<ReturnHandler> returnHandlers =
             mock(org.springframework.beans.factory.ObjectProvider.class);
+    @SuppressWarnings("unchecked")
+    private final org.springframework.beans.factory.ObjectProvider<com.sellerdesk.customer.service.RiskService> riskServices =
+            mock(org.springframework.beans.factory.ObjectProvider.class);
     private final OrderService service = new OrderService(orderRepository, queryRepository, new OrderMapper(currentUser),
             productService, inventoryService, customerService, shopService, settingsLookup, userService, currentUser,
-            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(), returnHandlers);
+            transactionRunner, events, Clock.fixed(NOW, ZoneOffset.UTC), java.util.List.of(), returnHandlers, riskServices);
 
     @BeforeEach
     @SuppressWarnings("unchecked")

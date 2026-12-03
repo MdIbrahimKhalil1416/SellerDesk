@@ -34,6 +34,46 @@ export interface CustomerStats {
   lastOrderAt: string | null
 }
 
+/** Mirrors com.sellerdesk.customer.model.RiskLevel. */
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH'
+
+/** Mirrors com.sellerdesk.customer.model.RiskFlagType. */
+export type RiskFlagType = 'NONE' | 'REQUIRE_ADVANCE' | 'BLOCKED'
+
+export interface CustomerRiskFlag {
+  flag: RiskFlagType
+  reason: string | null
+  setBy: string | null
+  setByName: string | null
+  setAt: string | null
+}
+
+export interface RiskReason {
+  code: string
+  weight: number
+  text: string
+}
+
+export interface RiskResponse {
+  score: number
+  level: RiskLevel
+  reasons: RiskReason[]
+  flag: RiskFlagType
+  computedAt: string
+}
+
+export interface RiskPreviewRequest {
+  customerId?: string
+  phone?: string
+  codAmount: number
+  advancePaid: number
+}
+
+export interface RiskFlagRequest {
+  flag: RiskFlagType
+  reason?: string
+}
+
 /** GET /customers/{id} (docs/API.md §6). Phones are always 01XXXXXXXXX. */
 export interface Customer {
   id: string
@@ -46,6 +86,7 @@ export interface Customer {
   tags: string[]
   status: CustomerStatus
   stats: CustomerStats
+  riskFlag?: CustomerRiskFlag | null
   version: number
   createdAt: string
   updatedAt: string

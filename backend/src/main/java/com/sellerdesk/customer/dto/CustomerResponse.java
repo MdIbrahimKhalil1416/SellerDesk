@@ -2,6 +2,7 @@ package com.sellerdesk.customer.dto;
 
 import com.sellerdesk.common.model.DeliveryZone;
 import com.sellerdesk.customer.model.CustomerStatus;
+import com.sellerdesk.customer.model.RiskFlagType;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,6 +18,7 @@ public record CustomerResponse(
         List<String> tags,
         CustomerStatus status,
         StatsResponse stats,
+        RiskFlagResponse riskFlag,
         Long version,
         Instant createdAt,
         Instant updatedAt) {
@@ -28,5 +30,8 @@ public record CustomerResponse(
     /** @param totalSpent poisha, sum of delivered order totals */
     public record StatsResponse(int totalOrders, int deliveredOrders, int returnedOrders, int cancelledOrders,
                                 int returnedAfterDeliveryOrders, long totalSpent, Instant lastOrderAt) {
+    }
+
+    public record RiskFlagResponse(RiskFlagType flag, String reason, String setBy, String setByName, Instant setAt) {
     }
 }

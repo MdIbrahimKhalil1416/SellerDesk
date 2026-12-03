@@ -44,6 +44,10 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
         @CompoundIndex(name = "shopId_customerPhone_createdAt_id", def = "{'shopId': 1, 'customer.phone': 1, 'createdAt': -1, '_id': -1}"),
         // Orders of one customer (GET /customers/{id}/orders, later).
         @CompoundIndex(name = "shopId_customerId_createdAt", def = "{'shopId': 1, 'customerId': 1, 'createdAt': -1}"),
+        // Risk: open orders and recent returns for one customer (docs/modules/RISK.md §4.3).
+        @CompoundIndex(name = "shopId_customerId_status", def = "{'shopId': 1, 'customerId': 1, 'status': 1}"),
+        @CompoundIndex(name = "shopId_customerId_returnedAt", def = "{'shopId': 1, 'customerId': 1, 'returnedAt': -1}",
+                partialFilter = "{'returnedAt': {'$exists': true}}"),
         @CompoundIndex(name = "shopId_requestId", def = "{'shopId': 1, 'requestId': 1}", unique = true,
                 partialFilter = "{'requestId': {'$exists': true}}"),
         @CompoundIndex(name = "shopId_itemsProductId", def = "{'shopId': 1, 'items.productId': 1}"),
@@ -102,6 +106,8 @@ public class Order extends AuditableDocument {
     private String cancelReason;
 
     private String returnReason;
+
+    private RiskSnapshot riskSnapshot;
 
     /** When the order became DELIVERED / RETURNED / CANCELLED (analytics date ranges). */
     private java.time.Instant deliveredAt;

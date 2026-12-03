@@ -15,9 +15,12 @@ import com.sellerdesk.common.security.CurrentUser;
 import com.sellerdesk.common.security.Permission;
 import com.sellerdesk.common.transaction.TransactionRunner;
 import com.sellerdesk.customer.dto.CustomerResponse;
+import com.sellerdesk.customer.model.Customer;
+import com.sellerdesk.customer.model.RiskFlagType;
 import com.sellerdesk.customer.service.CustomerService;
 import com.sellerdesk.customer.service.NewOrderCustomer;
 import com.sellerdesk.customer.service.OrderCustomer;
+import com.sellerdesk.customer.service.RiskService;
 import com.sellerdesk.inventory.service.InventoryService;
 import com.sellerdesk.inventory.service.OrderRef;
 import com.sellerdesk.inventory.service.StockLine;
@@ -37,6 +40,7 @@ import com.sellerdesk.order.model.OrderEdit;
 import com.sellerdesk.order.model.OrderItem;
 import com.sellerdesk.order.model.OrderSource;
 import com.sellerdesk.order.model.OrderStatus;
+import com.sellerdesk.order.model.RiskSnapshot;
 import com.sellerdesk.order.model.Shipping;
 import com.sellerdesk.order.model.StatusChange;
 import com.sellerdesk.order.repository.OrderQueryRepository;
@@ -62,6 +66,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -89,6 +94,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       states the status (and for edits the version) it expects.</li>
  * </ol>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -116,6 +122,7 @@ public class OrderService {
      * dependency cycle.
      */
     private final ObjectProvider<ReturnHandler> returnHandler;
+    private final ObjectProvider<RiskService> riskServices;
 
     /** @param created false when the same {@code requestId} was sent before (the first order is returned) */
     public record CreateResult(OrderResponse order, boolean created) {
@@ -203,10 +210,27 @@ public class OrderService {
         List<OrderItem> items = buildItems(request.items(), variants, Map.of());
 
         OrderCustomer knownCustomer = byId ? customerService.getForOrder(request.customerId()) : null;
+        Optional<Customer> existingByPhone = Optional.empty();
+        if (!byId) {
+            Optional<String> normalized = BdPhone.tryNormalize(request.customer().phone());
+            if (normalized.isPresent()) {
+                existingByPhone = customerService.findByNormalizedPhone(normalized.get());
+            }
+        }
         Address address = deliveryAddress(request, knownCustomer);
         ShopSettings settings = shopSettingsLookup.forShop(shopId);
         OrderRules.Totals totals = OrderRules.totals(lineTotals(items), request.discount(),
                 OrderRules.deliveryCharge(request.deliveryCharge(), address.zone(), settings), request.advancePaid());
+
+        RiskFlagType preFlag = knownCustomer != null
+                ? knownCustomer.riskFlag()
+                : existingByPhone.map(c -> c.getRiskFlag() == null ? RiskFlagType.NONE : c.getRiskFlag().getFlag())
+                        .orElse(RiskFlagType.NONE);
+        enforceRiskFlag(preFlag, totals.deliveryCharge(), totals.advancePaid());
+
+        String riskCustomerId = knownCustomer != null ? knownCustomer.customerId()
+                : existingByPhone.map(Customer::getId).orElse(null);
+        RiskSnapshot riskSnapshot = computeRiskSnapshot(shopId, riskCustomerId, totals.codAmount(), totals.advancePaid());
 
         // Outside the transaction on purpose (docs/modules/ORDER.md §3). Retries reuse this number.
         ShopService.OrderNumber number = shopService.nextOrderNumber();
@@ -218,6 +242,7 @@ public class OrderService {
                         ? customerService.getForOrder(request.customerId())
                         : customerService.findOrCreateByPhone(new NewOrderCustomer(request.customer().name(),
                                 request.customer().phone(), request.customer().address()));
+                enforceRiskFlag(customer.riskFlag(), totals.deliveryCharge(), totals.advancePaid());
                 String name = byId ? customer.name()
                         : Objects.requireNonNullElse(OrderRules.text(request.customer().name()), customer.name());
                 Instant now = Instant.now(clock);
@@ -236,6 +261,7 @@ public class OrderService {
                         new StatusChange(null, OrderStatus.PENDING, now, userId, userName, null))));
                 order.setSource(request.source());
                 order.setNote(OrderRules.text(request.note()));
+                order.setRiskSnapshot(riskSnapshot);
                 order.setCreatedBy(userId);
                 order.setCreatedByName(userName);
                 Order inserted = orderRepository.insert(order);
@@ -1047,6 +1073,31 @@ public class OrderService {
 
     private static String truncate(String text) {
         return text == null || text.length() <= MAX_SUMMARY ? text : text.substring(0, MAX_SUMMARY - 1) + "…";
+    }
+
+    private static void enforceRiskFlag(RiskFlagType flag, long deliveryCharge, long advancePaid) {
+        if (flag == RiskFlagType.BLOCKED) {
+            throw OrderErrors.customerBlocked();
+        }
+        if (flag == RiskFlagType.REQUIRE_ADVANCE) {
+            long required = deliveryCharge > 0 ? deliveryCharge : 100L;
+            if (advancePaid < required) {
+                throw OrderErrors.advanceRequired(required);
+            }
+        }
+    }
+
+    private RiskSnapshot computeRiskSnapshot(String shopId, String customerId, long codAmount, long advancePaid) {
+        RiskService riskService = riskServices.getIfAvailable();
+        if (riskService == null) {
+            return null;
+        }
+        try {
+            return riskService.snapshotForOrder(shopId, customerId, codAmount, advancePaid);
+        } catch (Exception e) {
+            log.warn("Risk calculation failed during order create for shop {}: {}", shopId, e.getMessage());
+            return null;
+        }
     }
 
     private String userName(String shopId, String userId) {

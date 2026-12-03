@@ -23,6 +23,9 @@ public final class OrderErrors {
     /** Returns (docs/modules/RETURNS.md §6). */
     public static final String ORDER_NOT_RETURNABLE = "ORDER_NOT_RETURNABLE";
     public static final String RETURN_QUANTITY_EXCEEDED = "RETURN_QUANTITY_EXCEEDED";
+    /** Customer risk flags (docs/modules/RISK.md §3.1). */
+    public static final String RISK_CUSTOMER_BLOCKED = "RISK_CUSTOMER_BLOCKED";
+    public static final String RISK_ADVANCE_REQUIRED = "RISK_ADVANCE_REQUIRED";
 
     private OrderErrors() {
     }
@@ -80,6 +83,19 @@ public final class OrderErrors {
     /** {@code 409 INSUFFICIENT_STOCK} listing every short item, not only the first. */
     public static AppException insufficientStock(String message, List<ApiError.FieldError> fieldErrors) {
         return new OrderConflict(INSUFFICIENT_STOCK, message, fieldErrors);
+    }
+
+    public static BusinessRuleException customerBlocked() {
+        return new BusinessRuleException(RISK_CUSTOMER_BLOCKED,
+                "This customer is blocked from placing new orders");
+    }
+
+    public static BusinessRuleException advanceRequired(long requiredPoisha) {
+        long taka = requiredPoisha / 100L;
+        long rem = requiredPoisha % 100L;
+        String amount = rem == 0 ? "৳" + taka : String.format("৳%d.%02d", taka, rem);
+        return new BusinessRuleException(RISK_ADVANCE_REQUIRED,
+                "Advance payment of at least " + amount + " is required for this customer");
     }
 
     /** A 409 that points at fields (like {@code items[2].quantity}). */
