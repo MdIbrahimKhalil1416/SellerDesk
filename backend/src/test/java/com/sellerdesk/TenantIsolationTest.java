@@ -1696,6 +1696,62 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
         }
     }
 
+    @Nested
+    class AuditLogs {
+
+        @Test
+        void shopBEntriesAndPlatformEntriesAreNeverVisibleToShopA() throws Exception {
+            String expenseJson = mockMvc.perform(post("/api/v1/expenses").header("Authorization", shopB.bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"requestId\":\"%s\",\"category\":\"ADS\",\"amount\":2000,\"expenseDate\":\"2026-12-01\"}"
+                                    .formatted(java.util.UUID.randomUUID())))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String bExpense = com.jayway.jsonpath.JsonPath.read(expenseJson, "$.id");
+
+            // Also insert a PLATFORM-scoped entry targeting shopA directly.
+            Instant now = Instant.now();
+            mongoTemplate.getCollection("audit_logs").insertOne(new org.bson.Document()
+                    .append("shopId", new org.bson.types.ObjectId(shopA.shopId()))
+                    .append("scope", "PLATFORM")
+                    .append("action", "PLATFORM_SHOP_SUSPENDED")
+                    .append("targetType", "SHOP")
+                    .append("targetId", shopA.shopId())
+                    .append("actorId", new org.bson.types.ObjectId())
+                    .append("actorName", "Platform Admin")
+                    .append("actorRole", "PLATFORM_ADMIN")
+                    .append("createdAt", java.util.Date.from(now))
+                    .append("expiresAt", java.util.Date.from(now.plus(Duration.ofDays(365)))));
+
+            // Wait briefly for shopB's async EXPENSE_CREATED audit write to land.
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (mongoTemplate.count(new Query(Criteria.where("shopId")
+                    .is(new org.bson.types.ObjectId(shopB.shopId()))), "audit_logs") == 0
+                    && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+            }
+
+            // Shop A sees neither shop B's entry nor the PLATFORM entry about shop A.
+            for (String query : List.of(
+                    "/api/v1/audit-logs",
+                    "/api/v1/audit-logs?shopId=" + shopB.shopId(),
+                    "/api/v1/audit-logs?actorId=" + shopB.userId(),
+                    "/api/v1/audit-logs?targetType=EXPENSE&targetId=" + bExpense,
+                    "/api/v1/audit-logs?action=EXPENSE_CREATED")) {
+                String json = body(get(query).header("Authorization", shopA.bearer()));
+                assertThat(com.jayway.jsonpath.JsonPath.<Integer>read(json, "$.totalElements")).isZero();
+                assertThat(json).doesNotContain(bExpense);
+                assertThat(json).doesNotContain("PLATFORM_SHOP_SUSPENDED");
+            }
+
+            // Shop B sees its own entry.
+            String shopBJson = body(get("/api/v1/audit-logs?action=EXPENSE_CREATED")
+                    .header("Authorization", shopB.bearer()));
+            assertThat(com.jayway.jsonpath.JsonPath.<Integer>read(shopBJson, "$.totalElements")).isEqualTo(1);
+            assertThat(com.jayway.jsonpath.JsonPath.<String>read(shopBJson, "$.content[0].targetId")).isEqualTo(bExpense);
+        }
+    }
+
     // ---- helpers ----------------------------------------------------------------------
 
     /**

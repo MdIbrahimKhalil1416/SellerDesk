@@ -1,5 +1,7 @@
 package com.sellerdesk.staff.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.model.UserStatus;
 import com.sellerdesk.auth.service.UserService;
@@ -89,6 +91,14 @@ public class StaffService {
      * New role and/or permissions. A new role without a permission list → that role's defaults.
      * Nothing changed → no write and no logout.
      */
+    @Audited(action = AuditAction.STAFF_ROLE_CHANGED, targetType = "STAFF", targetId = "#userId",
+            condition = "#request.role() != null",
+            summary = "'Staff role changed to ' + #result.role().name()",
+            details = {"role=#result.role().name()"})
+    @Audited(action = AuditAction.STAFF_PERMISSIONS_CHANGED, targetType = "STAFF", targetId = "#userId",
+            condition = "#request.permissions() != null",
+            summary = "'Staff permissions updated for ' + #result.name()",
+            details = {"role=#result.role().name()"})
     public StaffResponse update(String userId, UpdateStaffRequest request) {
         AppUserDetails editor = currentUser.details();
         String shopId = currentUser.shopId();
@@ -116,6 +126,14 @@ public class StaffService {
     }
 
     /** ACTIVE ↔ DISABLED. Same status as now → no-op. */
+    @Audited(action = AuditAction.STAFF_DISABLED, targetType = "STAFF", targetId = "#userId",
+            condition = "#request.status().equalsIgnoreCase('DISABLED')",
+            summary = "'Staff disabled: ' + #result.name()",
+            details = {"status=#result.status().name()"})
+    @Audited(action = AuditAction.STAFF_ENABLED, targetType = "STAFF", targetId = "#userId",
+            condition = "#request.status().equalsIgnoreCase('ACTIVE')",
+            summary = "'Staff enabled: ' + #result.name()",
+            details = {"status=#result.status().name()"})
     public StaffResponse changeStatus(String userId, StaffStatusRequest request) {
         AppUserDetails editor = currentUser.details();
         String shopId = currentUser.shopId();

@@ -653,6 +653,37 @@ and `{ shopId: 1, closedAt: 1 }`, both partial (field exists).
 
 ---
 
+## 9f. `audit_logs` (Phase 3)
+
+Full design: `modules/AUDIT.md` §3 (built: `audit.model.AuditLog`). Owner: `audit`. Append-only
+(inserted asynchronously after commit; never updated or deleted by application code).
+
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| `_id` | ObjectId | Y | |
+| `shopId` | ObjectId | N | from `TenantContext` (`SHOP` scope), target shop (`PLATFORM` scope), or `null` |
+| `scope` | String | Y | `SHOP` or `PLATFORM` |
+| `action` | String | Y | `AuditAction` enum name |
+| `targetType` | String | Y | `ORDER`, `PRODUCT`, `VARIANT`, `STAFF`, `SHOP`, `EXPENSE`, `CUSTOMER`, `SETTLEMENT`, `SUBSCRIPTION`, ... |
+| `targetId` | String | N | id of the changed record |
+| `actorId` | ObjectId | Y | user id or reserved `SystemActor` id |
+| `actorName` | String | Y | snapshot of actor name |
+| `actorRole` | String | N | `SHOP_OWNER`, `PLATFORM_ADMIN`, ...; `null` for system actors |
+| `summary` | String | N | ≤ 200 chars, redacted |
+| `details` | Map<String,String> | N | ≤ 20 keys, values ≤ 200 chars, redacted |
+| `ip` | String | N | client IP (`X-Forwarded-For` first hop), `null` for jobs; never shown to shop owners |
+| `createdAt` | Date | Y | |
+| `expiresAt` | Date | Y | `createdAt + sellerdesk.audit.retention` (default `P365D`) |
+
+**Indexes:**
+- `{ shopId: 1, createdAt: -1, _id: -1 }`: default viewer list.
+- `{ shopId: 1, action: 1, createdAt: -1, _id: -1 }`: action filter.
+- `{ shopId: 1, actorId: 1, createdAt: -1, _id: -1 }`: actor filter.
+- `{ shopId: 1, targetType: 1, targetId: 1, createdAt: -1 }`: target history.
+- `{ expiresAt: 1 }` (`expireAfterSeconds: 0` TTL): automatic expiry (documented single-field exception).
+
+---
+
 ## 10. Indexes: how they are created
 
 Indexes are declared on model classes (`@Indexed`, `@CompoundIndex`) and created at startup

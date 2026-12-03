@@ -14,6 +14,7 @@ import {
   ChevronsRight,
   Circle,
   Download,
+  History,
   Image,
   Info,
   Layers,
@@ -70,6 +71,7 @@ export const CashIcon = icon(Banknote)
 export const ReceiptIcon = icon(Receipt)
 export const ShieldIcon = icon(ShieldCheck)
 export const SettingsIcon = icon(Settings)
+export const HistoryIcon = icon(History)
 export const BellIcon = icon(Bell)
 
 // Actions

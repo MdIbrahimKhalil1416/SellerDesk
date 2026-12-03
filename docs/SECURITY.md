@@ -325,3 +325,4 @@ These run on every build, so a new endpoint or repository that breaks the rules 
 | Static files | Served only from `classpath:/static/` (Spring's resource resolver blocks `../` tricks). Unknown `/api/**` paths and missing files → JSON 404, never `index.html`. |
 | Swagger | Off in prod (404): a public map of every endpoint helps attackers more than users. On in dev. |
 | Secrets | Environment variables only (see `ARCHITECTURE.md` §6). `.env` in `.gitignore`. |
+| Audit log | Append-only `audit_logs` via `@Audited` + `AuditAspect` after commit (`modules/AUDIT.md`). Owner-only (`SHOP_OWNER` role) for `scope = SHOP`; `AuditRedactor` strips secret keys, JWTs and BCrypt hashes; `ip` is never exposed to shop owners. |

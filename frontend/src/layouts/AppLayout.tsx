@@ -22,6 +22,7 @@ import {
   TruckIcon,
   UsersIcon,
   ChevronDownIcon,
+  HistoryIcon,
 } from '../components/icons'
 import { Avatar } from '../components/ui/Avatar'
 import { Dropdown } from '../components/ui/Dropdown'
@@ -33,7 +34,7 @@ import { useShop } from '../features/settings/queries'
 import { cn } from '../lib/cn'
 import { thumbnailUrl } from '../lib/imageUrl'
 import { useTheme } from '../lib/theme'
-import type { Permission } from '../types/auth'
+import type { Permission, Role } from '../types/auth'
 import { Breadcrumbs } from './Breadcrumbs'
 
 interface NavItem {
@@ -44,6 +45,8 @@ interface NavItem {
   permission?: Permission
   /** Shown to users with any one of these permissions. */
   anyOf?: Permission[]
+  /** Shown only to users with this exact role (e.g. SHOP_OWNER). */
+  role?: Role
 }
 
 /** Groups of the sidebar (docs/UI.md §5). A group without any visible item is not shown. */
@@ -84,6 +87,7 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: 'Staff', to: '/staff', icon: <ShieldIcon size={18} />, permission: 'STAFF_MANAGE' },
       { label: 'Settings', to: '/settings', icon: <SettingsIcon size={18} />, permission: 'SHOP_SETTINGS' },
+      { label: 'Audit log', to: '/audit-logs', icon: <HistoryIcon size={18} />, role: 'SHOP_OWNER' },
     ],
   },
 ]
@@ -192,10 +196,14 @@ export function AppLayout() {
 function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: boolean; onNavigate?: () => void; onToggleCollapsed?: () => void }) {
   const shopName = useShopName()
   const logoUrl = thumbnailUrl(useShop().data?.logoUrl ?? null, 64)
+  const { user } = useAuth()
   const { can } = usePermissions()
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((item) => (item.anyOf ? item.anyOf.some((p) => can(p)) : !item.permission || can(item.permission))),
+    items: g.items.filter((item) => {
+      if (item.role && user?.role !== item.role) return false
+      return item.anyOf ? item.anyOf.some((p) => can(p)) : !item.permission || can(item.permission)
+    }),
   })).filter((g) => g.items.length > 0)
 
   return (

@@ -94,6 +94,11 @@ sellerdesk:
   # All @Scheduled jobs. false = none runs on this instance (tests; a second instance one day).
   scheduling:
     enabled: ${SCHEDULING_ENABLED:true}
+  # Audit log (docs/modules/AUDIT.md §10).
+  audit:
+    enabled: ${AUDIT_ENABLED:true}
+    retention: ${AUDIT_RETENTION:P365D}
+    queue-capacity: 1000
   # Notifications (docs/modules/NOTIFICATIONS.md §3). Durations ISO-8601, cron in Asia/Dhaka.
   notifications:
     jobs-enabled: ${NOTIFICATIONS_JOBS_ENABLED:true}

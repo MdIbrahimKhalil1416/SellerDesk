@@ -29,11 +29,13 @@ import { SettingsPage } from '../features/settings/SettingsPage'
 import { ShipmentListPage } from '../features/shipments/ShipmentListPage'
 import { AcceptInvitePage } from '../features/staff/AcceptInvitePage'
 import { StaffPage } from '../features/staff/StaffPage'
+import { AuditLogPage } from '../features/audit/AuditLogPage'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { ProtectedRoute } from './ProtectedRoute'
 import { PublicOnlyRoute } from './PublicOnlyRoute'
 import { RequirePermission } from './RequirePermission'
+import { RequireRole } from './RequireRole'
 
 // Loaded on first visit: the chart library is large and most users never open this page.
 const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
@@ -152,6 +154,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission permission="SHOP_SETTINGS" />}>
             <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+          <Route element={<RequireRole role="SHOP_OWNER" />}>
+            <Route path="/audit-logs" element={<AuditLogPage />} />
           </Route>
         </Route>
       </Route>

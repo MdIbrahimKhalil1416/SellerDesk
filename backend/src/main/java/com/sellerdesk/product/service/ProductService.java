@@ -1,5 +1,7 @@
 package com.sellerdesk.product.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.common.config.CacheConfig;
 import com.sellerdesk.common.dto.PageResponse;
 import com.sellerdesk.common.error.ApiError;
@@ -218,6 +220,10 @@ public class ProductService {
     }
 
     /** Archive ({@code ARCHIVED}) or unarchive ({@code ACTIVE}). Archived products stay editable. */
+    @Audited(action = AuditAction.PRODUCT_ARCHIVED, targetType = "PRODUCT", targetId = "#productId",
+            condition = "#request.status().name() == 'ARCHIVED'",
+            summary = "'Product archived: ' + #result.name()",
+            details = {"name=#result.name()"})
     public ProductResponse changeStatus(String productId, ProductStatusRequest request) {
         String shopId = currentUser.shopId();
         return apply(shopId, productId, request.version(), null, new Update().set("status", request.status()),
@@ -265,6 +271,14 @@ public class ProductService {
      * Changes the given fields of one variant ({@code null} = unchanged). SKU and stock cannot be
      * changed. The name follows the attributes while it is still the default name.
      */
+    @Audited(action = AuditAction.VARIANT_PRICE_CHANGED, targetType = "VARIANT", targetId = "#variantId",
+            condition = "#request.price() != null",
+            summary = "'Variant price updated'",
+            details = {"productId=#productId", "price=#request.price()"})
+    @Audited(action = AuditAction.VARIANT_COST_CHANGED, targetType = "VARIANT", targetId = "#variantId",
+            condition = "#request.costPrice() != null",
+            summary = "'Variant cost updated'",
+            details = {"productId=#productId", "costPrice=#request.costPrice()"})
     public ProductResponse updateVariant(String productId, String variantId, UpdateVariantRequest request) {
         String shopId = currentUser.shopId();
         Product product = load(shopId, productId);

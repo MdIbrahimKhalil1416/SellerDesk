@@ -1,5 +1,7 @@
 package com.sellerdesk.order.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.UserService;
 import com.sellerdesk.common.dto.PageResponse;
@@ -327,6 +329,10 @@ public class OrderService {
      * <p>One endpoint serves several permissions, so the permission of the chosen action is
      * checked here: missing → 403 for the whole request, nothing is changed.
      */
+    @Audited(action = AuditAction.ORDER_BULK_STATUS_CHANGED, targetType = "ORDER",
+            condition = "#result.succeeded() > 0",
+            summary = "'Bulk ' + #request.action().name() + ' (' + #result.succeeded() + ' succeeded)'",
+            details = {"action=#request.action().name()", "succeeded=#result.succeeded()", "failed=#result.failed()"})
     public BulkStatusResponse bulk(BulkStatusRequest request) {
         OrderAction action = request.action();
         if (!currentUser.hasPermission(action.permission())) {
@@ -392,6 +398,9 @@ public class OrderService {
         return transition(orderId, OrderAction.DELIVER, Extras.note(note));
     }
 
+    @Audited(action = AuditAction.ORDER_CANCELLED, targetType = "ORDER", targetId = "#orderId",
+            summary = "'Order ' + #result.orderNumber() + ' cancelled'",
+            details = {"orderNumber=#result.orderNumber()", "reason=#reason"})
     public OrderResponse cancel(String orderId, String reason) {
         return transition(orderId, OrderAction.CANCEL, new Extras(OrderRules.text(reason), null, OrderRules.text(reason), Map.of()));
     }

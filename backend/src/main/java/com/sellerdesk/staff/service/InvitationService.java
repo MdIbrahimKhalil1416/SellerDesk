@@ -1,5 +1,7 @@
 package com.sellerdesk.staff.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.AuthService;
 import com.sellerdesk.auth.service.UserService;
@@ -62,6 +64,9 @@ public class InvitationService {
      * Invites an email. An open (non-expired) invitation for it → {@code 409 ALREADY_INVITED};
      * an expired one is reused with the new role, permissions and a new link.
      */
+    @Audited(action = AuditAction.STAFF_INVITED, targetType = "STAFF", targetId = "#result.id()",
+            summary = "'Invited staff member as ' + #request.role()",
+            details = {"role=#request.role()"})
     public InvitationResponse invite(InviteStaffRequest request) {
         AppUserDetails editor = currentUser.details();
         String shopId = currentUser.shopId();

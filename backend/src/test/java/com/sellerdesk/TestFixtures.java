@@ -20,7 +20,8 @@ public final class TestFixtures {
         return new AppProperties(APP_URL,
                 new AppProperties.Jwt(jwtSecret, Duration.ofMinutes(15), Duration.ofDays(30)),
                 new AppProperties.Mail("SellerDesk <no-reply@test.local>"),
-                new AppProperties.RefreshCookie("Strict", false));
+                new AppProperties.RefreshCookie("Strict", false),
+                AppProperties.Audit.defaults());
     }
 
     public static AppProperties properties() {

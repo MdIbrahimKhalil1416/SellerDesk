@@ -532,6 +532,19 @@ users with `REPORT_VIEW`, and only when it is known.
 
 ---
 
+## 9d. Audit log (Phase 3)
+
+Full design: `modules/AUDIT.md`. Owner-only (`SHOP_OWNER` role). Append-only: no POST, PUT, PATCH or DELETE.
+
+| Method | Path | Auth | Query → Response |
+|--------|------|------|------------------|
+| GET | `/audit-logs` | `SHOP_OWNER` | `?from&to (YYYY-MM-DD Dhaka, default last 30 days, max 366 days)&action&actorId&targetType&targetId&page&size (≤100, default 50)` → page of `{id, action, targetType, targetId, actorId, actorName, actorRole, summary, details, createdAt}` (`ip` is never returned to shop owners) |
+| GET | `/audit-logs/actions` | `SHOP_OWNER` | `[{action, label}]` (shop actions for the filter dropdown) |
+
+Errors: `400 VALIDATION_FAILED`, `403 FORBIDDEN` (staff or `PLATFORM_ADMIN`), `401`.
+
+---
+
 ## 9. Dashboard
 
 | Method | Path | Auth | Request → Response |

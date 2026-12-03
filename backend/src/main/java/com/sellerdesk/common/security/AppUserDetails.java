@@ -28,6 +28,7 @@ public record AppUserDetails(
         String userId,
         String shopId,
         String email,
+        String name,
         String passwordHash,
         Role role,
         Set<Permission> permissions,
@@ -36,6 +37,11 @@ public record AppUserDetails(
 
     public AppUserDetails {
         permissions = Set.copyOf(permissions);
+    }
+
+    public AppUserDetails(String userId, String shopId, String email, String passwordHash,
+                          Role role, Set<Permission> permissions, boolean enabled, int tokenVersion) {
+        this(userId, shopId, email, email, passwordHash, role, permissions, enabled, tokenVersion);
     }
 
     @Override

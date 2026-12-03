@@ -1,6 +1,9 @@
 package com.sellerdesk.common.config;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -33,7 +36,8 @@ public record AppProperties(
         String appUrl,
         @Valid @NotNull Jwt jwt,
         @Valid @NotNull Mail mail,
-        @Valid @NotNull RefreshCookie refreshCookie) {
+        @Valid @NotNull RefreshCookie refreshCookie,
+        @Valid @NotNull Audit audit) {
 
     public record Jwt(
             @NotBlank @Size(min = 32, message = "must be at least 32 characters") String secret,
@@ -57,5 +61,23 @@ public record AppProperties(
     public record RefreshCookie(
             @NotBlank @Pattern(regexp = "Strict|Lax", message = "must be Strict or Lax") String sameSite,
             boolean secure) {
+    }
+
+    /** Audit log settings (docs/modules/AUDIT.md §10). */
+    public record Audit(
+            boolean enabled,
+            @NotNull Duration retention,
+            @Min(1) @Max(100_000) int queueCapacity) {
+
+        public static final Duration MIN_RETENTION = Duration.ofDays(30);
+
+        @AssertTrue(message = "audit retention must be at least P30D (30 days)")
+        public boolean isRetentionValid() {
+            return retention != null && retention.compareTo(MIN_RETENTION) >= 0;
+        }
+
+        public static Audit defaults() {
+            return new Audit(true, Duration.ofDays(365), 1000);
+        }
     }
 }

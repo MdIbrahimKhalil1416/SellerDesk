@@ -1,5 +1,7 @@
 package com.sellerdesk.expense.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.UserService;
 import com.sellerdesk.common.security.CurrentUser;
@@ -75,6 +77,10 @@ public class ExpenseService {
     // ==== Write ==========================================================================
 
     /** A repeated {@code requestId} returns the first expense (same body) or 409 (different body). */
+    @Audited(action = AuditAction.EXPENSE_CREATED, targetType = "EXPENSE", targetId = "#result.response().id()",
+            condition = "#result.created()",
+            summary = "'Expense recorded: ' + #request.category().name()",
+            details = {"category=#request.category().name()", "amount=#request.amount()"})
     public CreateResult create(CreateExpenseRequest request) {
         String shopId = currentUser.shopId();
         String note = ExpenseRules.text(request.note());
@@ -109,6 +115,9 @@ public class ExpenseService {
     }
 
     /** Only the fields sent change. Archived → 409 EXPENSE_ARCHIVED; stale version → 409 CONCURRENT_MODIFICATION. */
+    @Audited(action = AuditAction.EXPENSE_UPDATED, targetType = "EXPENSE", targetId = "#expenseId",
+            summary = "'Expense updated: ' + #result.category().name()",
+            details = {"category=#result.category().name()", "amount=#result.amount()"})
     public ExpenseResponse update(String expenseId, UpdateExpenseRequest request) {
         String shopId = currentUser.shopId();
         Expense e = load(shopId, expenseId);
@@ -159,6 +168,9 @@ public class ExpenseService {
     }
 
     /** Takes the expense out of every total. Archiving again changes nothing. */
+    @Audited(action = AuditAction.EXPENSE_ARCHIVED, targetType = "EXPENSE", targetId = "#expenseId",
+            summary = "'Expense archived: ' + #result.category().name()",
+            details = {"category=#result.category().name()", "amount=#result.amount()"})
     public ExpenseResponse archive(String expenseId) {
         String shopId = currentUser.shopId();
         load(shopId, expenseId);

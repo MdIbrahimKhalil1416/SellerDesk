@@ -57,11 +57,21 @@ class AppPropertiesTest {
         assertThat(validator.validate(cookie)).isNotEmpty();
     }
 
+    @org.junit.jupiter.api.Test
+    void auditRetentionBelow30DaysIsRejected() {
+        AppProperties.Audit shortRetention = new AppProperties.Audit(true, Duration.ofDays(29), 1000);
+        assertThat(validator.validate(shortRetention)).isNotEmpty();
+
+        AppProperties.Audit valid = new AppProperties.Audit(true, Duration.ofDays(30), 1000);
+        assertThat(validator.validate(valid)).isEmpty();
+    }
+
     private Set<ConstraintViolation<AppProperties>> appUrlViolations(String appUrl) {
         AppProperties properties = new AppProperties(appUrl,
                 new AppProperties.Jwt("x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30)),
                 new AppProperties.Mail("SellerDesk <no-reply@sellerdesk.app>"),
-                new AppProperties.RefreshCookie("Strict", false));
+                new AppProperties.RefreshCookie("Strict", false),
+                AppProperties.Audit.defaults());
         return validator.validateProperty(properties, "appUrl");
     }
 }

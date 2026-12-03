@@ -1,5 +1,7 @@
 package com.sellerdesk.cod.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.UserService;
 import com.sellerdesk.cod.dto.CodRequests;
@@ -107,6 +109,9 @@ public class SettlementService {
     }
 
     /** Fees entered by hand (the courier did not report them). Not for a shipment in a settlement. */
+    @Audited(action = AuditAction.SHIPMENT_FEES_EDITED, targetType = "SHIPMENT", targetId = "#shipmentId",
+            summary = "'Shipment fees updated for ' + #result.orderNumber()",
+            details = {"orderNumber=#result.orderNumber()"})
     public CodResponses.CodShipment setFees(String shipmentId, CodRequests.Fees fees) {
         if (fees.collectedAmount() == null && fees.courierCharge() == null && fees.codFee() == null && fees.returnFee() == null) {
             throw new FieldValidationException("courierCharge", "send at least one amount");
@@ -130,6 +135,10 @@ public class SettlementService {
      *       settlement was faster) → 409 SHIPMENT_ALREADY_SETTLED and the insert is rolled back.</li>
      * </ol>
      */
+    @Audited(action = AuditAction.SETTLEMENT_CREATED, targetType = "SETTLEMENT", targetId = "#result.settlement().id()",
+            condition = "#result.created()",
+            summary = "'Settlement ' + #result.settlement().number() + ' created'",
+            details = {"number=#result.settlement().number()", "provider=#request.provider().name()", "expectedAmount=#result.settlement().expectedAmount()"})
     public CreateResult create(CodRequests.CreateSettlement request) {
         String shopId = currentUser.shopId();
         List<String> ids = request.shipmentIds();
@@ -239,6 +248,9 @@ public class SettlementService {
      * once. Two payments at the same moment: the version check lets one win, the other re-reads
      * and tries again.
      */
+    @Audited(action = AuditAction.COURIER_PAYMENT_RECORDED, targetType = "SETTLEMENT", targetId = "#settlementId",
+            summary = "'Payment recorded on ' + #result.number()",
+            details = {"number=#result.number()", "amount=#request.amount()", "method=#request.method().name()"})
     public CodResponses.Settlement recordPayment(String settlementId, CodRequests.RecordPayment request) {
         String shopId = currentUser.shopId();
         if (request.receivedAt().isAfter(Instant.now(clock).plus(FUTURE_TOLERANCE))) {

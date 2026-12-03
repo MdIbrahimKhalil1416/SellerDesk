@@ -1,5 +1,7 @@
 package com.sellerdesk.inventory.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.UserService;
 import com.sellerdesk.common.dto.PageResponse;
@@ -165,6 +167,9 @@ public class InventoryService {
      * Manual correction, up or down. A decrease may only remove unreserved units
      * ({@code available}), so confirmed orders always keep their stock.
      */
+    @Audited(action = AuditAction.STOCK_ADJUSTED, targetType = "VARIANT", targetId = "#variantId",
+            summary = "'Stock adjusted by ' + #request.quantityChange()",
+            details = {"delta=#request.quantityChange()", "reason=#request.reasonCode().name()"})
     public StockChangeResponse adjust(String variantId, AdjustmentRequest request) {
         if (request.quantityChange() == 0) {
             throw new FieldValidationException("quantityChange", "must not be 0");

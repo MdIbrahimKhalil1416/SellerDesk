@@ -1,5 +1,7 @@
 package com.sellerdesk.shop.service;
 
+import com.sellerdesk.audit.service.AuditAction;
+import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.common.error.ResourceNotFoundException;
 import com.sellerdesk.common.model.Address;
 import com.sellerdesk.common.phone.BdPhone;
@@ -78,6 +80,8 @@ public class ShopService {
      * <p>Only the fields of the form are written (one {@code $set}), never {@code orderSeq},
      * {@code status}, {@code ownerUserId} or the logo. Then the cached settings are evicted.
      */
+    @Audited(action = AuditAction.SHOP_SETTINGS_CHANGED, targetType = "SHOP", targetId = "#result.id()",
+            summary = "'Shop settings updated: ' + #result.name()")
     public ShopResponse update(UpdateShopRequest request) {
         String shopId = currentUser.shopId();
         UpdateShopRequest.Settings s = request.settings();

@@ -57,6 +57,7 @@ public class UserDetailsServiceImpl implements AppUserDetailsService {
                 user.getId(),
                 user.getShopId(),
                 user.getEmail(),
+                user.getName(),
                 user.getPasswordHash(),
                 user.getRole(),
                 user.getPermissions(),
