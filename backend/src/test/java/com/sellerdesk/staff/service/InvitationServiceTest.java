@@ -408,8 +408,14 @@ class InvitationServiceTest {
         }
 
         @Test
-        void inactiveShopIsInvalid() {
+        void suspendedShopReturnsShopSuspended() {
             when(shopService.findSummary(SHOP)).thenReturn(Optional.of(new ShopSummary(SHOP, "X", ShopStatus.SUSPENDED)));
+            assertCode(() -> service.accept(accept("good-token")), "SHOP_SUSPENDED");
+        }
+
+        @Test
+        void missingShopIsInvalid() {
+            when(shopService.findSummary(SHOP)).thenReturn(Optional.empty());
             assertCode(() -> service.accept(accept("good-token")), "INVALID_INVITATION");
         }
 

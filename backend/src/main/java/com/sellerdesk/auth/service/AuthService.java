@@ -25,6 +25,7 @@ import com.sellerdesk.common.security.Role;
 import com.sellerdesk.common.phone.BdPhone;
 import com.sellerdesk.common.util.Normalize;
 import com.sellerdesk.shop.dto.ShopSummary;
+import com.sellerdesk.shop.model.ShopStatus;
 import com.sellerdesk.shop.service.ShopService;
 import com.sellerdesk.subscription.service.SubscriptionService;
 import java.time.Clock;
@@ -54,6 +55,7 @@ public class AuthService {
     static final String LOGIN_RATE_LIMITED = "LOGIN_RATE_LIMITED";
     static final String INVALID_REFRESH_TOKEN = "INVALID_REFRESH_TOKEN";
     static final String INVALID_ORIGIN = "INVALID_ORIGIN";
+    static final String SHOP_SUSPENDED = "SHOP_SUSPENDED";
 
     static final String RESEND_MESSAGE = "If this email is waiting for verification, a new code has been sent.";
     static final String FORGOT_MESSAGE = "If an account exists for this email, a password reset code has been sent.";
@@ -214,6 +216,7 @@ public class AuthService {
                 .orElseThrow(AuthService::invalidOtp);
 
         otpService.verify(email, OtpPurpose.PASSWORD_RESET, request.code());
+        ensureShopActive(user, HttpStatus.FORBIDDEN);
 
         String hash = passwordEncoder.encode(request.newPassword());
         if (userRepository.resetPassword(user.getId(), hash, clock.instant()) == 0) {
@@ -272,6 +275,7 @@ public class AuthService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw invalidCredentials(); // DISABLED: same generic answer
         }
+        ensureShopActive(user, HttpStatus.FORBIDDEN);
 
         loginAttemptLimiter.reset(email);
         Instant now = clock.instant();
@@ -306,8 +310,11 @@ public class AuthService {
         }
         User user = userRepository.findById(claims.userId())
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
-                .filter(u -> u.getTokenVersion() == claims.tokenVersion()) // logged out → old version
                 .orElseThrow(AuthService::invalidRefreshToken);
+        ensureShopActive(user, HttpStatus.UNAUTHORIZED);
+        if (user.getTokenVersion() != claims.tokenVersion()) { // logged out → old version
+            throw invalidRefreshToken();
+        }
         return issueTokens(user);
     }
 
@@ -343,6 +350,19 @@ public class AuthService {
     }
 
     // ---- helpers ------------------------------------------------------------------------
+
+    private void ensureShopActive(User user, HttpStatus status) {
+        if (user.getShopId() == null) {
+            return;
+        }
+        boolean suspended = shopService.findSummary(user.getShopId())
+                .map(s -> s.status() == ShopStatus.SUSPENDED)
+                .orElse(false);
+        if (suspended) {
+            throw new BusinessRuleException(status, SHOP_SUSPENDED,
+                    "This shop is suspended. Contact SellerDesk support.");
+        }
+    }
 
     private AuthResult issueTokens(User user) {
         String accessToken = jwtService.generateAccessToken(UserDetailsServiceImpl.toDetails(user));

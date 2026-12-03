@@ -267,7 +267,8 @@ and a `code`.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP |
 | `APP_URL`            | Public origin of the app (frontend + API); the refresh endpoint's `Origin` check. Dev default `http://localhost:5173` |
 | `PORT`               | HTTP port, set by Render; default `8080` |
-| `PLATFORM_ADMIN_EMAIL` | Seeds the single platform admin user at startup |
+| `PLATFORM_ADMIN_EMAIL` | Seeds the single platform admin user at startup (`PLATFORM_ADMIN` role, `shopId = null`) |
+| `PLATFORM_ADMIN_PASSWORD` | Password for seeding the initial `PLATFORM_ADMIN` user (min 12 chars, never logged) |
 | `SUBSCRIPTION_JOBS_ENABLED` | Optional switch (`true` default) for the daily subscription expiry job |
 | `SUBSCRIPTION_PAYMENT_PROVIDER` | Payment provider (`MOCK` default; any other value fails startup) |
 | `CLOUDINARY_URL`     | `cloudinary://<api_key>:<api_secret>@<cloud_name>` for product images. Required in prod. |

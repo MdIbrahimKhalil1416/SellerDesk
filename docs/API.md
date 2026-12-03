@@ -564,6 +564,25 @@ Errors: `400 VALIDATION_FAILED` (`toPlan` not higher), `402 PAYMENT_FAILED` / `P
 
 ---
 
+## 9f. Platform admin (Phase 3)
+
+Full design: `modules/PLATFORM.md`. Every endpoint requires role `PLATFORM_ADMIN` (`403 FORBIDDEN` for all shop users; `401` unauthenticated). `PLATFORM_ADMIN` has `shopId = null` and gets `403` on all shop endpoints. All writes are audited with `scope = PLATFORM`.
+
+| Method | Path | Query / Body → Response |
+|--------|------|-------------------------|
+| GET | `/platform/shops` | `?status (ACTIVE\|SUSPENDED)&plan (FREE\|STARTER\|PRO)&q (name/phone/ownerEmail)&page=0&size=20 (≤100)` → page of `PlatformShopRow` |
+| GET | `/platform/shops/{shopId}` | → `PlatformShopDetailResponse` (shop profile, owner summary, subscription, usage, counts, suspension state; `404` if unknown) |
+| POST | `/platform/shops/{shopId}/suspend` | `{reason (≤300)}` → `PlatformShopDetailResponse`. Sets `SUSPENDED`, revokes shop user tokens, audits `PLATFORM_SHOP_SUSPENDED`. Already suspended → `200` no-op |
+| POST | `/platform/shops/{shopId}/activate` | `{}` → `PlatformShopDetailResponse`. Sets `ACTIVE`, audits `PLATFORM_SHOP_ACTIVATED` |
+| PUT | `/platform/shops/{shopId}/plan` | `{plan, periodDays?, note (≤300)}` → `SubscriptionResponse`. Up or down; audited `PLATFORM_PLAN_CHANGED` |
+| GET | `/platform/plan-requests` | `?status (default PENDING_APPROVAL)&page=0&size=20 (≤100)` → page of `PlatformPlanRequestRow`, oldest first |
+| POST | `/platform/plan-requests/{id}/approve` | `{note?}` → `PlatformPlanRequestRow`. Only `PENDING_APPROVAL` (else `409 PLAN_REQUEST_NOT_PENDING`); activates/extends plan; audited `PLATFORM_UPGRADE_APPROVED` |
+| POST | `/platform/plan-requests/{id}/reject` | `{note (≤300)}` → `PlatformPlanRequestRow`. Refunds mock payment; audited `PLATFORM_UPGRADE_REJECTED` |
+| GET | `/platform/stats` | → `{shops: {total, active, suspended}, plans, ordersThisMonth, ordersToday, newShopsLast30Days, pendingPlanRequests, computedAt}` (5 min cache, `503 PLATFORM_STATS_TIMEOUT` if >5s) |
+| GET | `/platform/audit-logs` | `?shopId&scope (SHOP\|PLATFORM)&action&from&to (Dhaka days)&page=0&size=50 (≤100)` → page of `PlatformAuditLogResponse` (includes client `ip`) |
+
+---
+
 ## 9. Dashboard
 
 | Method | Path | Auth | Request → Response |

@@ -175,6 +175,10 @@ sellerdesk:
           ORDERS_PER_MONTH: -1
           ACTIVE_PRODUCTS: -1
           STAFF_USERS: 20
+  # Platform admin seeding (docs/modules/PLATFORM.md §3, §9). Missing env vars = no admin seeded.
+  platform:
+    admin-email: ${PLATFORM_ADMIN_EMAIL:}
+    admin-password: ${PLATFORM_ADMIN_PASSWORD:}
 
 server:
   port: ${PORT:8080}

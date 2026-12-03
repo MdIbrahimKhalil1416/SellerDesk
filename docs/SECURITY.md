@@ -241,8 +241,8 @@ Rules:
   edit or disable the owner.
 - A user cannot change their own role or permissions (prevents self-escalation).
 - A non-owner with `STAFF_MANAGE` can only grant permissions they have themselves.
-- `PLATFORM_ADMIN`: seeded from `PLATFORM_ADMIN_EMAIL` at startup, no `shopId`, **no shop
-  permissions**. All shop endpoints return `403` for it. Platform endpoints are Phase 2+.
+- `PLATFORM_ADMIN`: seeded idempotently from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` (min 12 chars) at startup (`PlatformAdminSeeder`), no `shopId`, **no shop permissions**. All shop endpoints return `403` for it. Platform endpoints (`/api/v1/platform/**`) require `PLATFORM_ADMIN` via both `SecurityConfig` URL rules and `@PreAuthorize("hasRole('PLATFORM_ADMIN')")`, and are the only deliberately cross-tenant code.
+- **Shop suspension:** Suspending a shop sets `shops.status = SUSPENDED`, increments `tokenVersion` on all of its users, evicts `authUsers` and `shopStatus` (`≤ 30 s` Caffeine cache), and blocks subsequent API requests (`401 SHOP_SUSPENDED`), `/auth/login` (`403 SHOP_SUSPENDED`), `/auth/refresh` (`401 SHOP_SUSPENDED`, clearing the refresh cookie), `/auth/password/reset` (`403`), and invitation accept (`403`). `PLATFORM_ADMIN` has `shopId = null` and is never affected.
 - Permissions are defined in one Java `enum`; role defaults in one place in `common.security`.
 - Cost prices (`costPrice`) are only included in product responses when the user has
   `REPORT_VIEW` or `PRODUCT_EDIT`. Stock numbers in product responses only with `STOCK_VIEW`.

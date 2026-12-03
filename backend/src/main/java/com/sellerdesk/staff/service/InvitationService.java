@@ -236,8 +236,13 @@ public class InvitationService {
             throw StaffErrors.invitationExpired();
         }
         ShopSummary shop = shopService.findSummary(invitation.getShopId())
-                .filter(s -> s.status() == ShopStatus.ACTIVE)
                 .orElseThrow(StaffErrors::invalidInvitation);
+        if (shop.status() == ShopStatus.SUSPENDED) {
+            throw new com.sellerdesk.common.error.BusinessRuleException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "SHOP_SUSPENDED",
+                    "This shop is suspended. Contact SellerDesk support.");
+        }
         return new ValidInvitation(invitation, shop);
     }
 }

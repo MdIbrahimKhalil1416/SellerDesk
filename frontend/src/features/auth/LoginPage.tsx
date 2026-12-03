@@ -10,7 +10,9 @@ import { useLogin } from './hooks'
 
 export function LoginPage() {
   const location = useLocation()
-  const notice = (location.state as { notice?: string } | null)?.notice
+  const state = location.state as { notice?: string; errorNotice?: string } | null
+  const notice = state?.notice
+  const errorNotice = state?.errorNotice
   const login = useLogin()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,6 +31,8 @@ export function LoginPage() {
           const code = getApiError(err)?.code
           if (code === 'INVALID_CREDENTIALS') {
             setError('Email or password is incorrect.') // same text for unknown email: no account probing
+          } else if (code === 'SHOP_SUSPENDED') {
+            setError('This shop is suspended. Contact SellerDesk support.')
           } else if (code === 'EMAIL_NOT_VERIFIED') {
             setError(
               <>
@@ -50,7 +54,7 @@ export function LoginPage() {
     <>
       <AuthHeader title="Log in" subtitle="Welcome back. Log in to manage your shop." />
       {notice && !error && <Alert tone="success" className="mb-4">{notice}</Alert>}
-      {error && <Alert tone="error" className="mb-4">{error}</Alert>}
+      {(error ?? errorNotice) && <Alert tone="error" className="mb-4">{error ?? errorNotice}</Alert>}
 
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />

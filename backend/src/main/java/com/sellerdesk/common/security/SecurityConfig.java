@@ -91,6 +91,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(securityErrorHandler))     // 403
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers("/api/v1/platform/**").hasRole("PLATFORM_ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         // Only overall status is shown (application-prod.yml); no other actuator
                         // endpoint is exposed, and denyAll keeps it closed if one is added later.

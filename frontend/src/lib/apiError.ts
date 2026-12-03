@@ -87,3 +87,17 @@ export function subscribePlanLimitReached(listener: PlanLimitListener): () => vo
 export function notifyPlanLimitReached(error: ApiError): void {
   planLimitListeners.forEach((listener) => listener(error))
 }
+
+type ShopSuspendedListener = (message: string) => void
+const shopSuspendedListeners = new Set<ShopSuspendedListener>()
+
+export function subscribeShopSuspended(listener: ShopSuspendedListener): () => void {
+  shopSuspendedListeners.add(listener)
+  return () => {
+    shopSuspendedListeners.delete(listener)
+  }
+}
+
+export function notifyShopSuspended(message: string): void {
+  shopSuspendedListeners.forEach((listener) => listener(message))
+}

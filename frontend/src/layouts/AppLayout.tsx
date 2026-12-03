@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import {
   BoxIcon,
   CashIcon,
@@ -115,6 +115,7 @@ function readCollapsed(): boolean {
  * closed by the backdrop, Escape, or clicking a link.
  */
 export function AppLayout() {
+  const { user } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
@@ -138,6 +139,10 @@ export function AppLayout() {
       document.body.style.overflow = ''
     }
   }, [drawerOpen])
+
+  if (user?.role === 'PLATFORM_ADMIN') {
+    return <Navigate to="/platform" replace />
+  }
 
   function toggleCollapsed() {
     setCollapsed((c) => {

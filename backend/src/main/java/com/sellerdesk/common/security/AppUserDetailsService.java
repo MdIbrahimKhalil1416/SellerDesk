@@ -24,4 +24,14 @@ public interface AppUserDetailsService extends UserDetailsService {
      * permissions change, otherwise an old token would keep working until the cache expires.
      */
     void evictFromCache(String userId);
+
+    /** True when the shop is suspended (cached <= 30 s, evicted on platform suspend/activate). */
+    default boolean isShopSuspended(String shopId) {
+        return false;
+    }
+
+    /** Clears the cached suspension state for {@code shopId}. */
+    default void evictShopStatus(String shopId) {
+        // Default no-op for unit test stubs.
+    }
 }

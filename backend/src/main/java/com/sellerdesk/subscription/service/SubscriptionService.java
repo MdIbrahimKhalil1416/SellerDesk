@@ -23,6 +23,7 @@ import com.sellerdesk.subscription.model.SubscriptionStatus;
 import com.sellerdesk.subscription.repository.PlanRequestRepository;
 import com.sellerdesk.subscription.repository.SubscriptionRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -72,7 +73,15 @@ public class SubscriptionService {
     }
 
     public SubscriptionResponse getCurrent() {
-        String shopId = currentUser.shopId();
+        return getForTenant(currentUser.shopId());
+    }
+
+    /** Variant for {@code SystemActorScope.runAs(shopId, ...)} calls from the platform module. */
+    public SubscriptionResponse getForTenantContext() {
+        return getForTenant(TenantContext.requireShopId());
+    }
+
+    private SubscriptionResponse getForTenant(String shopId) {
         Subscription sub = planLimitGuard.ensureSubscription(shopId);
         PlanRequestResponse pending = planRequestRepository
                 .findFirstByShopIdAndStatusOrderByCreatedAtDesc(shopId, PlanRequestStatus.PENDING_APPROVAL)
@@ -222,6 +231,84 @@ public class SubscriptionService {
         log.info("Expired subscription {} for shop {} from {} to {}",
                 saved.getId(), shopId, previous, saved.getPlan());
         return saved;
+    }
+
+    /** Platform plan override executed inside {@code SystemActorScope.runAs(shopId, adminActor, ...)}. */
+    public SubscriptionResponse changePlanFromPlatform(Plan targetPlan, Integer periodDays, SystemActor actor) {
+        String shopId = TenantContext.requireShopId();
+        Subscription sub = planLimitGuard.ensureSubscription(shopId);
+        Instant now = Instant.now(clock);
+        int days = periodDays != null ? periodDays : properties.periodDays();
+        sub.setPlan(targetPlan);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+        if (targetPlan == Plan.FREE) {
+            sub.setCurrentPeriodStart(null);
+            sub.setCurrentPeriodEnd(null);
+        } else {
+            sub.setCurrentPeriodStart(now);
+            sub.setCurrentPeriodEnd(now.plus(Duration.ofDays(days)));
+        }
+        sub.setChangedBy(actor.userId());
+        sub.setChangedByName(actor.name());
+        sub.setChangedAt(now);
+        subscriptionRepository.save(sub);
+        return getForTenant(shopId);
+    }
+
+    /** Approves a pending upgrade request and updates/extends the shop's plan in the caller's tx. */
+    public PlanRequestResponse approveRequestFromPlatform(String requestId, String note, SystemActor actor) {
+        String shopId = TenantContext.requireShopId();
+        PlanRequest req = planRequestRepository.findByIdAndShopId(requestId, shopId)
+                .orElseThrow(SubscriptionErrors::planRequestNotFound);
+        if (req.getStatus() != PlanRequestStatus.PENDING_APPROVAL) {
+            throw SubscriptionErrors.planRequestNotPending();
+        }
+
+        Instant now = Instant.now(clock);
+        int days = properties.periodDays();
+        Subscription sub = planLimitGuard.ensureSubscription(shopId);
+        if (sub.getPlan() == req.getToPlan()
+                && sub.getCurrentPeriodEnd() != null
+                && sub.getCurrentPeriodEnd().isAfter(now)) {
+            sub.setCurrentPeriodEnd(sub.getCurrentPeriodEnd().plus(Duration.ofDays(days)));
+        } else {
+            sub.setCurrentPeriodStart(now);
+            sub.setCurrentPeriodEnd(now.plus(Duration.ofDays(days)));
+        }
+        sub.setPlan(req.getToPlan());
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+        sub.setChangedBy(actor.userId());
+        sub.setChangedByName(actor.name());
+        sub.setChangedAt(now);
+        subscriptionRepository.save(sub);
+
+        req.setStatus(PlanRequestStatus.APPROVED);
+        req.setDecidedBy(actor.userId());
+        req.setDecidedByName(actor.name());
+        req.setDecidedAt(now);
+        req.setDecisionNote(note == null || note.isBlank() ? null : note.trim());
+        return PlanRequestResponse.from(planRequestRepository.save(req));
+    }
+
+    /** Rejects a pending upgrade request and refunds its mock payment. */
+    public PlanRequestResponse rejectRequestFromPlatform(String requestId, String note, SystemActor actor) {
+        String shopId = TenantContext.requireShopId();
+        PlanRequest req = planRequestRepository.findByIdAndShopId(requestId, shopId)
+                .orElseThrow(SubscriptionErrors::planRequestNotFound);
+        if (req.getStatus() != PlanRequestStatus.PENDING_APPROVAL) {
+            throw SubscriptionErrors.planRequestNotPending();
+        }
+        Instant now = Instant.now(clock);
+        if (req.getPayment() != null) {
+            PaymentGateway.PaymentResult refund = paymentGateway.refund(req.getPayment().reference());
+            req.setPayment(req.getPayment().refunded(refund.reference(), now));
+        }
+        req.setStatus(PlanRequestStatus.REJECTED);
+        req.setDecidedBy(actor.userId());
+        req.setDecidedByName(actor.name());
+        req.setDecidedAt(now);
+        req.setDecisionNote(note.trim());
+        return PlanRequestResponse.from(planRequestRepository.save(req));
     }
 
     private UpgradeRequestResult replay(String shopId, String requestId, DuplicateKeyException cause) {

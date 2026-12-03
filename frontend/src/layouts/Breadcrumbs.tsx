@@ -20,11 +20,19 @@ const SECTIONS: Record<string, string> = {
   settings: 'Settings',
   subscription: 'Plan & usage',
   'audit-logs': 'Audit log',
+  platform: 'Platform',
   notifications: 'Notifications',
   design: 'Design system',
 }
 
-const SUBSECTIONS: Record<string, string> = { new: 'New', settlements: 'Settlements', variants: 'Variant' }
+const SUBSECTIONS: Record<string, string> = {
+  new: 'New',
+  settlements: 'Settlements',
+  variants: 'Variant',
+  shops: 'Shops',
+  'plan-requests': 'Upgrade requests',
+  'audit-logs': 'Audit log',
+}
 
 /** "Orders / SD-1042" from the URL. An id segment shows the page's label, else "Details". */
 export function Breadcrumbs() {

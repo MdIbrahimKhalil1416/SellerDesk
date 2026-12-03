@@ -54,8 +54,6 @@ PENDING -> CONFIRMED -> PACKED -> SHIPPED -> DELIVERED
 
 Part of Phase 1 in the design docs, but not built yet. Build before going to production.
 
-- **Platform admin seeding**: create the single `PLATFORM_ADMIN` user from
-  `PLATFORM_ADMIN_EMAIL` at startup (`SECURITY.md` §3). Until then no admin account exists.
 - **Per-IP rate limiting** for login and OTP requests (`SECURITY.md` §1). Needs the real
   client IP behind the Render proxy (`X-Forwarded-For`, `server.forward-headers-strategy`).
   Today only per-email limits exist (login: 5 failures / 15 min; codes: 1 / 60 s, 5 / hour).
@@ -69,5 +67,4 @@ Do not build any of these until they are moved into scope:
 - COD reconciliation
 - Analytics
 - Invoice PDF
-- Platform admin panel
 - WebSocket (real-time updates)

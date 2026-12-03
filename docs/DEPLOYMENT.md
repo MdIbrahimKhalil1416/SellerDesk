@@ -106,6 +106,8 @@ dashboard offers it.
 | `MAIL_PASSWORD` | the Gmail **App Password** (16 characters, no spaces) | **yes** |
 | `MAIL_FROM` | `SellerDesk <the same Gmail address>` (Gmail rewrites other senders) | no |
 | `CLOUDINARY_URL` | from the Cloudinary console (Dashboard → API environment variable): `cloudinary://<api_key>:<api_secret>@<cloud_name>`. Use a separate Cloudinary account or folder from dev. Needed once the product module is deployed. | **yes** |
+| `PLATFORM_ADMIN_EMAIL` | Email of the initial `PLATFORM_ADMIN` user seeded idempotently on startup (optional) | no |
+| `PLATFORM_ADMIN_PASSWORD` | Initial password for `PLATFORM_ADMIN` (optional, min 12 characters; masked & never logged) | **yes** |
 
 Optional: `JWT_ACCESS_TTL` (default `PT15M`), `JWT_REFRESH_TTL` (default `P30D`).
 

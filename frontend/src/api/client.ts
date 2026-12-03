@@ -1,5 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { isApiError, notifyPlanLimitReached } from '../lib/apiError'
+import { isApiError, notifyPlanLimitReached, notifyShopSuspended } from '../lib/apiError'
 import type { TokenResponse } from '../types/auth'
 import { clearAccessToken, getAccessToken, setAccessToken } from './tokenStore'
 
@@ -97,6 +97,16 @@ api.interceptors.response.use(
       notifyPlanLimitReached(error.response.data)
     }
     const config = error.config as InternalAxiosRequestConfig | undefined
+    if (
+      (error.response?.status === 401 || error.response?.status === 403) &&
+      isApiError(error.response.data) &&
+      error.response.data.code === 'SHOP_SUSPENDED' &&
+      !isPublicAuthEndpoint(config?.url)
+    ) {
+      clearAccessToken()
+      notifyShopSuspended(error.response.data.message)
+      return Promise.reject(error)
+    }
     const shouldRefresh =
       error.response?.status === 401 &&
       config !== undefined &&

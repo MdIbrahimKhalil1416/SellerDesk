@@ -1854,6 +1854,13 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
                     .andReturn().getResponse().getContentAsString();
             assertThat(com.jayway.jsonpath.JsonPath.<String>read(createdA, "$.shopId")).isEqualTo(shopA.shopId());
         }
+
+        @Test
+        void shopUserCannotAccessPlatformEndpointEvenForOwnShop() throws Exception {
+            mockMvc.perform(get("/api/v1/platform/shops/{shopId}", shopA.shopId())
+                            .header("Authorization", shopA.bearer()))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     // ---- helpers ----------------------------------------------------------------------

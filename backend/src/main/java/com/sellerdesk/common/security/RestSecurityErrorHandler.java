@@ -42,6 +42,9 @@ public class RestSecurityErrorHandler implements AuthenticationEntryPoint, Acces
         if (JwtAuthenticationFilter.TOKEN_EXPIRED.equals(reason)) {
             body = ApiError.of(HttpStatus.UNAUTHORIZED, JwtAuthenticationFilter.TOKEN_EXPIRED,
                     "Access token has expired", request.getRequestURI());
+        } else if (JwtAuthenticationFilter.SHOP_SUSPENDED.equals(reason)) {
+            body = ApiError.of(HttpStatus.UNAUTHORIZED, JwtAuthenticationFilter.SHOP_SUSPENDED,
+                    "This shop is suspended. Contact SellerDesk support.", request.getRequestURI());
         } else if (JwtAuthenticationFilter.INVALID_TOKEN.equals(reason)) {
             body = ApiError.of(HttpStatus.UNAUTHORIZED, JwtAuthenticationFilter.INVALID_TOKEN,
                     "Access token is invalid. Please log in again", request.getRequestURI());

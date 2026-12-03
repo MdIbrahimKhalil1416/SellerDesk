@@ -522,6 +522,24 @@ class AuthServiceTest {
         verifyNoInteractions(shopService);
     }
 
+    @Test
+    void suspendedShopBlockedAtLoginRefreshAndResetPassword() {
+        User owner = user(UserStatus.ACTIVE, 0);
+        when(userRepository.findByEmail("rahim@example.com")).thenReturn(Optional.of(owner));
+        when(passwordEncoder.matches("pass1234", owner.getPasswordHash())).thenReturn(true);
+        when(shopService.findSummary("shopA")).thenReturn(Optional.of(new ShopSummary("shopA", "Shop A", ShopStatus.SUSPENDED)));
+
+        assertCode(() -> service.login(new LoginRequest("rahim@example.com", "pass1234")),
+                HttpStatus.FORBIDDEN, "SHOP_SUSPENDED");
+
+        String refreshTok = jwtService.generateRefreshToken("u1", 0);
+        when(userRepository.findById("u1")).thenReturn(Optional.of(owner));
+        assertCode(() -> service.refresh(refreshTok, null), HttpStatus.UNAUTHORIZED, "SHOP_SUSPENDED");
+
+        assertCode(() -> service.resetPassword(new ResetPasswordRequest("rahim@example.com", "123456", "newValidPass2026")),
+                HttpStatus.FORBIDDEN, "SHOP_SUSPENDED");
+    }
+
     // ---- helpers ------------------------------------------------------------------------
 
     private static RegisterShopRequest registerRequest(String email, String password) {

@@ -7,6 +7,7 @@ import com.sellerdesk.common.security.AppUserDetails;
 import com.sellerdesk.common.security.AppUserDetailsService;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -22,12 +23,22 @@ import org.springframework.stereotype.Service;
  * {@link #evictFromCache} so a revoked token stops working immediately, not up to 60 s later.
  */
 @Service
-@RequiredArgsConstructor
 public class UserDetailsServiceImpl implements AppUserDetailsService {
 
     static final String CACHE_NAME = "authUsers";
 
     private final UserRepository userRepository;
+    private final ShopStatusCache shopStatusCache;
+
+    @Autowired
+    public UserDetailsServiceImpl(UserRepository userRepository, ShopStatusCache shopStatusCache) {
+        this.userRepository = userRepository;
+        this.shopStatusCache = shopStatusCache;
+    }
+
+    public UserDetailsServiceImpl(UserRepository userRepository) {
+        this(userRepository, null);
+    }
 
     /** Used by password login. "username" is the email in our app. Not cached. */
     @Override
@@ -50,6 +61,18 @@ public class UserDetailsServiceImpl implements AppUserDetailsService {
     @CacheEvict(cacheNames = CACHE_NAME, key = "#userId")
     public void evictFromCache(String userId) {
         // The annotation does the work.
+    }
+
+    @Override
+    public boolean isShopSuspended(String shopId) {
+        return shopStatusCache != null && shopStatusCache.isSuspended(shopId);
+    }
+
+    @Override
+    public void evictShopStatus(String shopId) {
+        if (shopStatusCache != null && shopId != null) {
+            shopStatusCache.evict(shopId);
+        }
     }
 
     static AppUserDetails toDetails(User user) {

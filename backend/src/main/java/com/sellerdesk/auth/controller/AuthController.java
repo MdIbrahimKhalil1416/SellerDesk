@@ -13,6 +13,7 @@ import com.sellerdesk.auth.dto.VerifyEmailRequest;
 import com.sellerdesk.auth.service.AuthService;
 import com.sellerdesk.common.config.OpenApiConfig;
 import com.sellerdesk.common.error.ApiError;
+import com.sellerdesk.common.error.BusinessRuleException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -21,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -98,11 +100,19 @@ public class AuthController {
     public ResponseEntity<TokenResponse> refresh(
             @Parameter(in = ParameterIn.COOKIE, name = RefreshTokenCookies.NAME, hidden = true)
             @CookieValue(name = RefreshTokenCookies.NAME, required = false) String refreshToken,
-            @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin) {
-        AuthService.AuthResult result = authService.refresh(refreshToken, origin);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshTokenCookies.create(result.refreshToken()).toString())
-                .body(new TokenResponse(result.accessToken(), result.expiresIn()));
+            @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin,
+            HttpServletResponse response) {
+        try {
+            AuthService.AuthResult result = authService.refresh(refreshToken, origin);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, refreshTokenCookies.create(result.refreshToken()).toString())
+                    .body(new TokenResponse(result.accessToken(), result.expiresIn()));
+        } catch (BusinessRuleException e) {
+            if ("SHOP_SUSPENDED".equals(e.getCode())) {
+                response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookies.clear().toString());
+            }
+            throw e;
+        }
     }
 
     @Operation(summary = "Log out on all devices",

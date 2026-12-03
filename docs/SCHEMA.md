@@ -58,6 +58,9 @@ Not tenant-owned in the usual sense: the document's `_id` **is** the `shopId`.
 | `facebookPageUrl` | String | N | |
 | `logo` | Object | N | `{url, publicId, width, height, bytes, format}`; file in Cloudinary under `sellerdesk/{shopId}/logo/{random id}`. `publicId` is never sent to clients. |
 | `status` | String | Y | `ACTIVE`, `SUSPENDED` |
+| `suspendedAt` | Date | N | set when suspended, cleared when re-activated |
+| `suspendedBy` | ObjectId | N | platform admin user id; cleared when re-activated |
+| `suspendReason` | String | N | ≤ 300 chars; cleared when re-activated |
 | `settings.deliveryChargeInsideDhaka` | Int64 | Y | poisha, `0`–`500000`, default `6000` (৳60) |
 | `settings.deliveryChargeOutsideDhaka` | Int64 | Y | poisha, `0`–`500000`, default `12000` (৳120) |
 | `settings.defaultLowStockThreshold` | Int32 | Y | `0`–`100000`, default `5` |
@@ -68,7 +71,7 @@ Not tenant-owned in the usual sense: the document's `_id` **is** the `shopId`.
 | `settlementSeq` | Int64 | N | last used COD settlement number (`STL-n`); incremented atomically like `orderSeq`; missing = 0 |
 | `version`, `createdAt`, `updatedAt` | | Y | |
 
-**Indexes:** `{ ownerUserId: 1 }` unique.
+**Indexes:** `{ ownerUserId: 1 }` unique; `{ status: 1, createdAt: -1 }` (documented cross-tenant exception for `platform.repository`).
 
 **Writes.** Settings and logo changes use a targeted `$set` / `$unset` of their own fields
 (`ShopQueryRepository`), never a full-document `save`: a `save` of a shop loaded before an order

@@ -42,6 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String AUTH_ERROR_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".AUTH_ERROR";
     public static final String TOKEN_EXPIRED = "TOKEN_EXPIRED";
     public static final String INVALID_TOKEN = "INVALID_TOKEN";
+    public static final String SHOP_SUSPENDED = "SHOP_SUSPENDED";
 
     private static final String BEARER_PREFIX = "Bearer ";
 
@@ -77,6 +78,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (!user.isEnabled()) {
                 throw new InvalidTokenException(InvalidTokenException.Reason.INVALID, "User is not active");
+            }
+            if (user.shopId() != null && userDetailsService.isShopSuspended(user.shopId())) {
+                reject(request, SHOP_SUSPENDED, "Shop is suspended");
+                return;
             }
             if (user.tokenVersion() != claims.tokenVersion()) {
                 throw new InvalidTokenException(InvalidTokenException.Reason.INVALID, "Token revoked (old tokenVersion)");

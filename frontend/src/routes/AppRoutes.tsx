@@ -31,8 +31,15 @@ import { AcceptInvitePage } from '../features/staff/AcceptInvitePage'
 import { StaffPage } from '../features/staff/StaffPage'
 import { AuditLogPage } from '../features/audit/AuditLogPage'
 import { SubscriptionPage } from '../features/subscription/SubscriptionPage'
+import { useAuth } from '../features/auth/authContext'
+import { PlatformAuditPage } from '../features/platform/PlatformAuditPage'
+import { PlatformRequestsPage } from '../features/platform/PlatformRequestsPage'
+import { PlatformShopDetailPage } from '../features/platform/PlatformShopDetailPage'
+import { PlatformShopsPage } from '../features/platform/PlatformShopsPage'
+import { PlatformStatsPage } from '../features/platform/PlatformStatsPage'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { PlatformLayout } from '../layouts/PlatformLayout'
 import { ProtectedRoute } from './ProtectedRoute'
 import { PublicOnlyRoute } from './PublicOnlyRoute'
 import { RequirePermission } from './RequirePermission'
@@ -161,10 +168,25 @@ export function AppRoutes() {
             <Route path="/audit-logs" element={<AuditLogPage />} />
           </Route>
         </Route>
+
+        <Route element={<RequireRole role="PLATFORM_ADMIN" />}>
+          <Route element={<PlatformLayout />}>
+            <Route path="/platform" element={<PlatformStatsPage />} />
+            <Route path="/platform/shops" element={<PlatformShopsPage />} />
+            <Route path="/platform/shops/:shopId" element={<PlatformShopDetailPage />} />
+            <Route path="/platform/plan-requests" element={<PlatformRequestsPage />} />
+            <Route path="/platform/audit-logs" element={<PlatformAuditPage />} />
+          </Route>
+        </Route>
       </Route>
 
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="*" element={<HomeRedirect />} />
     </Routes>
   )
+}
+
+function HomeRedirect() {
+  const { user } = useAuth()
+  return <Navigate to={user?.role === 'PLATFORM_ADMIN' ? '/platform' : '/dashboard'} replace />
 }

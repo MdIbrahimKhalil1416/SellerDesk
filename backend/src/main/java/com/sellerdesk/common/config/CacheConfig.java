@@ -48,6 +48,14 @@ public class CacheConfig {
     public static final String PROFIT = "profit";
     public static final Duration PROFIT_TTL = Duration.ofMinutes(2);
 
+    /** Shop status for suspended-shop checks in JwtAuthenticationFilter (docs/modules/PLATFORM.md §4). */
+    public static final String SHOP_STATUS = "shopStatus";
+    public static final Duration SHOP_STATUS_TTL = Duration.ofSeconds(30);
+
+    /** Platform-wide aggregate statistics (docs/modules/PLATFORM.md §6). */
+    public static final String PLATFORM_STATS = "platformStats";
+    public static final Duration PLATFORM_STATS_TTL = Duration.ofMinutes(5);
+
     @Bean
     CacheManagerCustomizer<CaffeineCacheManager> perCacheSettings() {
         return cacheManager -> {
@@ -70,6 +78,14 @@ public class CacheConfig {
                     .build());
             cacheManager.registerCustomCache(STAFF_PERMISSION_CATALOG, Caffeine.newBuilder()
                     .maximumSize(1)
+                    .build());
+            cacheManager.registerCustomCache(SHOP_STATUS, Caffeine.newBuilder()
+                    .expireAfterWrite(SHOP_STATUS_TTL)
+                    .maximumSize(10_000)
+                    .build());
+            cacheManager.registerCustomCache(PLATFORM_STATS, Caffeine.newBuilder()
+                    .expireAfterWrite(PLATFORM_STATS_TTL)
+                    .maximumSize(5)
                     .build());
         };
     }

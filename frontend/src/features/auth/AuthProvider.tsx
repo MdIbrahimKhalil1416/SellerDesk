@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { authApi } from '../../api/auth'
 import { refreshAccessToken, setSessionExpiredHandler } from '../../api/client'
 import { clearAccessToken, setAccessToken } from '../../api/tokenStore'
+import { subscribeShopSuspended } from '../../lib/apiError'
 import type { ShopSummary, User } from '../../types/auth'
 import { AuthContext, type AuthState } from './authContext'
 
@@ -32,6 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       navigate('/login', { replace: true })
     })
     return () => setSessionExpiredHandler(null)
+  }, [clearSession, navigate])
+
+  useEffect(() => {
+    return subscribeShopSuspended(() => {
+      clearSession()
+      navigate('/login', {
+        replace: true,
+        state: { errorNotice: 'This shop is suspended. Contact SellerDesk support.' },
+      })
+    })
   }, [clearSession, navigate])
 
   // App start / page reload: the token in memory is gone, but the HttpOnly cookie may still be
