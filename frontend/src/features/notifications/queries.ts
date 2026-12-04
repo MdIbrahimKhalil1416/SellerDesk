@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notificationsApi } from '../../api/notifications'
+import { useRealtimePollInterval } from '../../lib/realtime'
 import type { NotificationListParams } from '../../types/notification'
 
 /** Cache keys. Everything under ['notifications'] belongs to this feature. */
@@ -11,17 +12,19 @@ export const notificationKeys = {
 }
 
 /**
- * How often the badge asks for news. No WebSocket (out of scope): one small indexed count per
- * minute per open tab, and only while the tab is visible.
+ * How often the badge asks for news. Live updates (docs/modules/REALTIME.md) refresh it at once;
+ * this poll stays as a safety net (one small indexed count per minute, only while the tab is
+ * visible), and drops to 30 s while live updates are down.
  */
 export const UNREAD_POLL_MS = 60_000
 
 export function useUnreadCount(enabled: boolean) {
+  const refetchInterval = useRealtimePollInterval(UNREAD_POLL_MS)
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: () => notificationsApi.unreadCount(),
     enabled,
-    refetchInterval: UNREAD_POLL_MS,
+    refetchInterval,
     refetchIntervalInBackground: false,
     // A failed poll is not worth a retry storm; the next interval tries again.
     retry: false,

@@ -250,6 +250,7 @@ and a `code`.
 | Cache        | Spring Cache (in-memory, Caffeine) for the auth user lookup in `JwtAuthFilter`. In-memory means one app instance; with several instances we'd need Redis or shorter TTLs. |
 | Mail         | Spring Mail for OTP and staff invite emails. Sent after the DB work succeeds. |
 | Scheduling   | Enabled: notification sweeps (`NOTIFICATIONS_JOBS_ENABLED`), courier booking reconciler/tracking sweep (`sellerdesk.courier.jobs-enabled`), and daily `00:10` Asia/Dhaka paid-subscription expiry sweep (`SUBSCRIPTION_JOBS_ENABLED`). |
+| Realtime     | Plain WebSocket `/ws/events` (no STOMP): services publish `RealtimeEvent`s, delivered after commit to the shop's sessions in the in-memory `ShopSessionRegistry` (one instance only; several instances would need Redis pub/sub). Signals only; the browser refetches via REST. See `modules/REALTIME.md`. |
 | Docs         | springdoc-openapi: Swagger UI at `/swagger-ui.html`, disabled in `prod`. |
 | Health       | Actuator: only `/actuator/health` exposed publicly; prod shows only `{"status":"UP"}`. |
 | Static files | `common/config/SpaWebConfig` serves the built React app: `/assets/**` cached 1 year, everything else `no-cache`, SPA routes → `index.html`. See §8. |
@@ -271,6 +272,8 @@ and a `code`.
 | `PLATFORM_ADMIN_PASSWORD` | Password for seeding the initial `PLATFORM_ADMIN` user (min 12 chars, never logged) |
 | `SUBSCRIPTION_JOBS_ENABLED` | Optional switch (`true` default) for the daily subscription expiry job |
 | `SUBSCRIPTION_PAYMENT_PROVIDER` | Payment provider (`MOCK` default; any other value fails startup) |
+| `REALTIME_ENABLED`   | Optional (`true` default). `false` removes the ticket endpoint (404) and `/ws/events`; the app polls |
+| `REALTIME_ALLOWED_ORIGINS` | Optional, comma-separated origins allowed to open `/ws/events` (default `APP_URL`) |
 | `CLOUDINARY_URL`     | `cloudinary://<api_key>:<api_secret>@<cloud_name>` for product images. Required in prod. |
 
 ---

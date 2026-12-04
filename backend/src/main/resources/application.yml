@@ -179,6 +179,14 @@ sellerdesk:
   platform:
     admin-email: ${PLATFORM_ADMIN_EMAIL:}
     admin-password: ${PLATFORM_ADMIN_PASSWORD:}
+  # Realtime WebSocket updates (docs/modules/REALTIME.md §9).
+  realtime:
+    enabled: ${REALTIME_ENABLED:true}
+    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:${sellerdesk.app-url}}
+    ticket-ttl: PT30S
+    auth-timeout: PT5S
+    ping-interval: PT25S
+    max-session-age: PT15M
 
 server:
   port: ${PORT:8080}

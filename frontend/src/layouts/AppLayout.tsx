@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import {
@@ -28,6 +29,7 @@ import {
 import { Alert } from '../components/ui/Alert'
 import { Avatar } from '../components/ui/Avatar'
 import { Dropdown } from '../components/ui/Dropdown'
+import { LiveIndicator } from '../components/ui/LiveIndicator'
 import { ToastProvider } from '../components/ui/Toast'
 import { useAuth } from '../features/auth/authContext'
 import { usePermissions } from '../features/auth/usePermissions'
@@ -37,6 +39,7 @@ import { overLimitDescriptions } from '../features/subscription/subscriptionHelp
 import { useSubscription } from '../features/subscription/queries'
 import { subscribePlanLimitReached } from '../lib/apiError'
 import { cn } from '../lib/cn'
+import { useRealtime, type RealtimeStatus } from '../lib/realtime'
 import { thumbnailUrl } from '../lib/imageUrl'
 import { useTheme } from '../lib/theme'
 import type { ApiError } from '../types/api'
@@ -116,6 +119,9 @@ function readCollapsed(): boolean {
  */
 export function AppLayout() {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
+  // One live-updates socket per tab for shop users (docs/modules/REALTIME.md §6).
+  const realtime = useRealtime(queryClient, Boolean(user && user.role !== 'PLATFORM_ADMIN'))
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
@@ -194,7 +200,7 @@ export function AppLayout() {
         )}
 
         <div className={cn('transition-[padding] duration-200 ease-out', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
-          <TopBar onOpenMenu={() => setDrawerOpen(true)} />
+          <TopBar onOpenMenu={() => setDrawerOpen(true)} liveStatus={realtime.status} />
           <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6 lg:px-8">
             <SubscriptionBanners />
             <Outlet />
@@ -377,7 +383,13 @@ function Sidebar({ collapsed, onNavigate, onToggleCollapsed }: { collapsed: bool
   )
 }
 
-function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
+function liveState(status: RealtimeStatus) {
+  if (status === 'online') return 'online' as const
+  if (status === 'connecting' || status === 'idle') return 'connecting' as const
+  return 'offline' as const
+}
+
+function TopBar({ onOpenMenu, liveStatus }: { onOpenMenu: () => void; liveStatus: RealtimeStatus }) {
   const { user, logout } = useAuth()
   const shopName = useShopName()
   const { theme, toggle } = useTheme()
@@ -397,6 +409,7 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <Breadcrumbs />
       </div>
       <div className="flex items-center gap-1">
+        {user && user.role !== 'PLATFORM_ADMIN' && <LiveIndicator state={liveState(liveStatus)} />}
         <button
           type="button"
           onClick={toggle}

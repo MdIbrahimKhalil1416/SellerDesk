@@ -11,7 +11,7 @@ Updated after each module step so any session can resume cleanly from the last c
 | 3 | RISK | `docs/modules/RISK.md` | Done | Done | Done | BE 1097/1097, FE pass | Done | Done | Used standalone `AppProperties.Risk` (`isWeightsValid`), non-fatal `RiskService.evaluateForOrder`, `TenantIsolationTest$Risk` |
 | 4 | SUBSCRIPTION | `docs/modules/SUBSCRIPTION.md` | Done | Done | Done | BE 1120/1120, FE pass | Done | Done | Standalone `SubscriptionProperties`; `prepareOrderSlot()` before tx + conditional `$inc` inside tx; `SubscriptionMigrations` catches startup errors for context-only tests; legacy multi-staff tests set `PRO` |
 | 5 | PLATFORM | `docs/modules/PLATFORM.md` | Done | Done | Done | BE 1142/1142, FE pass | Done | Done | `Query.maxTime(Duration)` (Mongo 5); `AuthService.refresh` suspended check before `tokenVersion`; `InvitationService` suspended shop -> 403 `SHOP_SUSPENDED` |
-| 6 | REALTIME | `docs/modules/REALTIME.md` | In progress | Pending | Pending | Pending | Pending | Pending | |
+| 6 | REALTIME | `docs/modules/REALTIME.md` | Done | Done | Done | BE 1186/1186, FE pass | Done | Done | Plain WebSocket + ticket; `TenantIsolationTest$Realtime`; see REALTIME.md §12 notes 7-13 |
 
 ## Deviations & Root-Cause Log
 
@@ -21,6 +21,8 @@ Updated after each module step so any session can resume cleanly from the last c
 - **SUBSCRIPTION**: Used standalone `SubscriptionProperties` (`sellerdesk.subscription.*`) so existing `TestFixtures` / `AuditAspectTest` stay decoupled. `OrderService.create` calls `planLimitGuard.prepareOrderSlot()` before opening `TransactionRunner` so WiredTiger snapshot reads inside the transaction always see the month's `subscription_usage` row when `consumeOrder()` increments atomically (avoiding snapshot invisibility on first-of-month orders). `ProductService.changeStatus` only checks `ACTIVE_PRODUCTS` when `findByIdAndShopId` confirms transitioning from non-`ACTIVE`, preserving mock contracts in `ProductServiceTest.archiveAndUnarchiveSetStatus`. `SubscriptionMigrations.run` catches `RuntimeException` at startup so WebMvc/`@SpringBootTest` tests without MongoDB still boot cleanly. Legacy tests inviting >1 staff on a single shop (`StaffPermissionTest`, `StaffFlowIntegrationTest.listOrderFiltersAndSearch`, `TenantIsolationTest$Staff`) explicitly set the shop plan to `PRO` instead of loosening `FREE` limit = 1.
 - **PLATFORM**: Spring Data MongoDB 5 `Query.maxTime` takes `Duration` (`Duration.ofMillis(5000)`) instead of `(long, TimeUnit)`. `AuthService.refresh` checks `isShopSuspended` before `tokenVersion` so suspended users always receive `401 SHOP_SUSPENDED` (clearing `sd_refresh` cookie in `AuthController.refresh`), and `JwtAuthenticationFilter` runs the same suspended-shop check before `tokenVersion`. `InvitationService.findValid` changed suspended-shop handling from `INVALID_INVITATION` (400) to `403 SHOP_SUSPENDED` (`InvitationServiceTest` updated to match); `PlatformAdminSeeder` catches startup DB `RuntimeException` for context-only tests without MongoDB; `@Qualifier("requestMappingHandlerMapping")` used in `PlatformIntegrationTest` route guard because Spring Boot 4 registers Actuator handler mappings too.
 
+- **REALTIME**: `allowed-origins` defaults to `${sellerdesk.app-url}` (not `${APP_URL}`) so the test profile resolves. `ShipmentService`, `InventoryService`, `NotificationService` gained an `ApplicationEventPublisher` constructor arg (unit tests pass a mock). No `ServletServerContainerFactoryBean` (breaks MockMvc contexts); message size enforced in the handler instead.
+
 ## Next Action
 
-- Implement REALTIME (`docs/modules/REALTIME.md`) backend and frontend.
+- Phase 3 complete. Manual checks in `docs/PHASE3_PLAN.md` §4.6.

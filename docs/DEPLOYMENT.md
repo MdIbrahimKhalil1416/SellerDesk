@@ -109,7 +109,9 @@ dashboard offers it.
 | `PLATFORM_ADMIN_EMAIL` | Email of the initial `PLATFORM_ADMIN` user seeded idempotently on startup (optional) | no |
 | `PLATFORM_ADMIN_PASSWORD` | Initial password for `PLATFORM_ADMIN` (optional, min 12 characters; masked & never logged) | **yes** |
 
-Optional: `JWT_ACCESS_TTL` (default `PT15M`), `JWT_REFRESH_TTL` (default `P30D`).
+Optional: `JWT_ACCESS_TTL` (default `PT15M`), `JWT_REFRESH_TTL` (default `P30D`),
+`REALTIME_ENABLED` (default `true`), `REALTIME_ALLOWED_ORIGINS` (default `APP_URL`; not needed on
+Render, the app and the socket share one origin).
 
 Do **not** set:
 - `PORT`: Render sets it, the app listens on it.
@@ -205,6 +207,7 @@ smoke test):
 | Actuator | Only `/actuator/health` is exposed and public; it shows only the overall status. Every other `/actuator/**` path → 401. |
 | Swagger / OpenAPI | **Off** in prod (`/swagger-ui.html` and `/v3/api-docs` → 404). See below. |
 | Static files | `/assets/**` cached for a year (file names change with content); `index.html` and other files `no-cache`, so a deploy reaches users on their next page load. |
+| WebSocket | `/ws/events` on the same port and origin as the API (`wss://` behind Render's TLS). No extra port or setting. The server pings every 25 s so Render's proxy keeps idle sockets open. A deploy or restart drops all sockets; browsers reconnect with backoff and poll every 30 s meanwhile. In-memory session registry: correct for **one** instance only. |
 | Proxy headers | `server.forward-headers-strategy: native`: the app trusts Render's `X-Forwarded-*` headers for scheme, host and client IP. |
 
 **Why Swagger is not public in production:** a public, complete map of every endpoint and DTO

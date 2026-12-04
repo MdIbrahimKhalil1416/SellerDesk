@@ -1863,6 +1863,75 @@ class TenantIsolationTest extends MongoIntegrationTestBase {
         }
     }
 
+    @Nested
+    class Realtime {
+
+        @Autowired
+        private com.sellerdesk.realtime.service.RealtimeWebSocketHandler realtimeHandler;
+
+        /** A socket of {@code owner}'s shop, authenticated with a real ticket from the REST endpoint. */
+        private com.sellerdesk.realtime.FakeWebSocketSession socketOf(TestOwner owner, String extraAuthFields)
+                throws Exception {
+            String ticket = com.jayway.jsonpath.JsonPath.read(body(post("/api/v1/realtime/ticket")
+                    .header("Authorization", owner.bearer())), "$.ticket");
+            var socket = new com.sellerdesk.realtime.FakeWebSocketSession();
+            realtimeHandler.afterConnectionEstablished(socket);
+            realtimeHandler.handleMessage(socket, new org.springframework.web.socket.TextMessage(
+                    "{\"type\":\"auth\",\"ticket\":\"" + ticket + "\"" + extraAuthFields + "}"));
+            assertThat(socket.texts()).containsExactly("{\"type\":\"ready\"}");
+            return socket;
+        }
+
+        @Test
+        void shopASocketNeverReceivesEventsOfShopBActions() throws Exception {
+            // shopId of B in the auth message must not move A's socket into B's group.
+            var socketA = socketOf(shopA, ",\"shopId\":\"" + shopB.shopId() + "\"");
+            var socketB = socketOf(shopB, "");
+
+            // Stock, order and shipment: product + restock + PACKED order + courier booking.
+            com.sellerdesk.courier.CourierTestApi courier = new com.sellerdesk.courier.CourierTestApi(mockMvc);
+            String[] packed = courier.packedOrder(shopB.bearer(), "B-RT-1");
+            courier.sendOk(shopB.bearer(), packed[1]);
+            // Return and notification: delivered order → return → receive (creates a notification).
+            com.sellerdesk.returns.ReturnTestApi returns = new com.sellerdesk.returns.ReturnTestApi(mockMvc);
+            String variant = returns.variantWithStock(shopB.bearer(), "B-RT-2", 5);
+            String orderId = returns.orderIn(shopB.bearer(), "DELIVERED",
+                    com.sellerdesk.returns.ReturnTestApi.line(variant, 1));
+            String returnId = returns.createOk(shopB.bearer(), orderId,
+                    com.sellerdesk.returns.ReturnTestApi.line(variant, 1));
+            returns.receive(shopB.bearer(), returnId,
+                    com.sellerdesk.returns.ReturnTestApi.condition(variant, 1, 0)).andExpect(status().isOk());
+
+            java.util.List<String> want = java.util.List.of("ORDER_CHANGED", "STOCK_CHANGED", "SHIPMENT_CHANGED",
+                    "RETURN_CHANGED", "NOTIFICATION_CREATED");
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
+            while (System.nanoTime() < deadline
+                    && !want.stream().allMatch(t -> socketB.events().stream().anyMatch(e -> e.contains(t)))) {
+                Thread.sleep(50);
+            }
+            for (String type : want) {
+                assertThat(socketB.events()).as("shop B receives " + type).anyMatch(e -> e.contains(type));
+            }
+            Thread.sleep(700); // let trailing debounced pushes finish too
+            assertThat(socketA.events()).isEmpty();
+            assertThat(String.join("", socketB.events())).doesNotContain(shopB.shopId()).doesNotContain(shopA.shopId());
+        }
+
+        @Test
+        void ownShopEventsStillArrive() throws Exception {
+            var socketA = socketOf(shopA, "");
+            var socketB = socketOf(shopB, "");
+            ProductTestApi products = new ProductTestApi(mockMvc);
+            String variantA = ProductTestApi.variantId(products.createOk(shopA.bearer(), "A Item", "A-RT-1"), 0);
+            new com.sellerdesk.order.OrderTestApi(mockMvc).createOrder(shopA.bearer(), variantA, 1);
+
+            assertThat(socketA.awaitEvents(1, java.time.Duration.ofSeconds(3)))
+                    .anyMatch(e -> e.contains("ORDER_CHANGED"));
+            Thread.sleep(300);
+            assertThat(socketB.events()).isEmpty();
+        }
+    }
+
     // ---- helpers ----------------------------------------------------------------------
 
     /**

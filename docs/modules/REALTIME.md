@@ -1,7 +1,6 @@
 # Realtime (WebSocket) module — Design (Phase 3)
 
-Status: **design only** (2026-12-03). Not built yet. `SCOPE.md` lists "WebSocket (real-time
-updates)" as out of scope; move it into scope when released.
+Status: **built** (2026-12-04). In scope (`SCOPE.md`). Deviations are listed in §12 (Assumptions).
 
 Related: `SECURITY.md` §2 and §6 (tokens, same origin), `DEPLOYMENT.md` (Render, Docker),
 `NOTIFICATIONS.md` (frontend polls `unread-count` today), `PLATFORM.md` (suspension).
@@ -191,6 +190,26 @@ New env variables (names only): `REALTIME_ENABLED` (optional), `REALTIME_ALLOWED
 4. Events are invalidation signals only; the existing REST endpoints stay the source of truth.
 5. Realtime is a convenience: polling keeps the app correct without it.
 6. No new permission; event filtering reuses existing view permissions.
+
+Implementation notes (2026-12-04):
+
+7. `ORDER_CHANGED` for create and every status change (user, bulk, courier) comes from one bridge:
+   `RealtimeEventListener.onOrderStatusChanged` listens to the existing `OrderStatusChangedEvent`
+   (after commit). Edits and return claims publish `RealtimeEvent` directly. Bulk status changes
+   send one event per order (each runs in its own transaction); the 500 ms debounce is per id, so
+   `id: null` is reserved but not used yet.
+8. Debounce is leading + trailing: the first event goes out at once, repeats in the window are
+   merged into one push at the end of the window, so the last change is never missed.
+9. The listener submits to `realtimeExecutor` by hand instead of `@Async`, so a full queue is caught
+   (`realtime.dropped` counter) and can never fail the write (§8 rule 6).
+10. Close code `4409 TOO_MANY_SESSIONS` added for §5 limits (no reconnect loop in the client).
+    `4403` is used both for `SHOP_SUSPENDED` and for a user without shop (reason text differs).
+11. Client messages over 1 KB close the socket with `1009`.
+12. `SHIPMENT_CHANGED` carries the shipment id; the frontend invalidates `["shipments"]`, `["orders"]`
+    and `["cod"]` (it cannot map a shipment id to its order without a fetch). `ORDER_CHANGED` also
+    refreshes `["customers"]` and `["analytics"]`; the dashboard has no live data yet.
+13. `TenantIsolationTest$Realtime` drives `RealtimeWebSocketHandler` with in-memory sessions and
+    real tickets (MockMvc context); `RealtimeIntegrationTest` uses real sockets on a random port.
 
 ## 13. Files and classes to reuse
 

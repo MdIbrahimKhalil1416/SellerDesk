@@ -65,6 +65,9 @@ public class SecurityConfig {
             "/api/v1/auth/invitations/accept",
             // Courier webhooks (docs/modules/COURIER.md §5): no JWT, the courier's signature is the proof.
             "/api/v1/webhooks/courier/*",
+            // WebSocket live updates (docs/modules/REALTIME.md §3, §7): handshake permits upgrade;
+            // OriginCheckInterceptor validates Origin and first WebSocket message validates one-time ticket.
+            "/ws/events",
     };
 
     private final RestSecurityErrorHandler securityErrorHandler;

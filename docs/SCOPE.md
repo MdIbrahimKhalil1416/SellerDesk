@@ -67,4 +67,3 @@ Do not build any of these until they are moved into scope:
 - COD reconciliation
 - Analytics
 - Invoice PDF
-- WebSocket (real-time updates)

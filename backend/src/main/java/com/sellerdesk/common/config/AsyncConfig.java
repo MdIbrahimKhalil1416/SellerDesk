@@ -35,4 +35,20 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    /**
+     * Bounded async executor for WebSocket broadcasts (docs/modules/REALTIME.md §4, §6).
+     * Drops via {@link ThreadPoolExecutor.AbortPolicy} instead of blocking callers when queue (1000) fills.
+     */
+    @Bean(name = "realtimeExecutor")
+    public Executor realtimeExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(1_000);
+        executor.setThreadNamePrefix("realtime-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.initialize();
+        return executor;
+    }
 }

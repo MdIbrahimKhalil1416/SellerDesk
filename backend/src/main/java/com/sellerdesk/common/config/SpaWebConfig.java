@@ -42,7 +42,7 @@ public class SpaWebConfig implements WebMvcConfigurer {
     static final String STATIC_LOCATION = "classpath:/static/";
 
     /** Paths that belong to the backend. They never fall back to index.html. */
-    private static final List<String> BACKEND_PREFIXES = List.of("api/", "actuator/", "v3/api-docs", "swagger-ui");
+    private static final List<String> BACKEND_PREFIXES = List.of("api/", "actuator/", "v3/api-docs", "swagger-ui", "ws/");
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {

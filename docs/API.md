@@ -583,6 +583,33 @@ Full design: `modules/PLATFORM.md`. Every endpoint requires role `PLATFORM_ADMIN
 
 ---
 
+## 9g. Realtime live updates (Phase 3)
+
+Full design: `modules/REALTIME.md`. Any logged-in shop user. `PLATFORM_ADMIN` → `403`. With
+`REALTIME_ENABLED=false` the ticket endpoint answers `404` and `/ws/events` does not exist; the app
+then polls.
+
+| Method | Path | Auth | Request → Response |
+|--------|------|------|--------------------|
+| POST | `/realtime/ticket` | any shop user | → `{ticket, expiresInSeconds: 30}` (`Cache-Control: no-store`). Single use; bound to the caller's user, shop (from the JWT), permissions and `tokenVersion`. |
+
+**Socket protocol** (`GET /ws/events`, WebSocket upgrade, same origin; not under `/api/v1`):
+
+1. The upgrade needs an allowed `Origin` header (`REALTIME_ALLOWED_ORIGINS`, default `APP_URL`);
+   otherwise `403`, no upgrade. Nothing goes in the URL: no token, no ticket.
+2. First client message within 5 s: `{"type":"auth","ticket":"..."}`. Server → `{"type":"ready"}`.
+3. Server → client events (≤ 200 bytes, ids only, never personal data or money):
+   `{"type":"ORDER_CHANGED","id":"6745b2...","at":"2026-12-03T10:15:00Z"}`. Types and the permission a
+   session needs to receive them: `ORDER_CHANGED` / `SHIPMENT_CHANGED` (`ORDER_VIEW`),
+   `RETURN_CHANGED` (`RETURN_VIEW`), `STOCK_CHANGED` (`STOCK_VIEW`), `NOTIFICATION_CREATED` (the
+   notification's own required permission). `id: null` = "several changed".
+4. Client may send `{"type":"ping"}` → `{"type":"pong"}`. Anything else is ignored. Messages over 1 KB close the socket (`1009`).
+5. Close codes: `4000 RENEW` (15 min max age: get a new ticket, reconnect at once), `4401` (ticket
+   missing / expired / reused, user disabled, token revoked), `4403` (shop suspended / no shop),
+   `4409` (too many sockets: 5 per user, 200 per shop; the oldest is closed).
+
+---
+
 ## 9. Dashboard
 
 | Method | Path | Auth | Request → Response |
@@ -598,4 +625,5 @@ Simple counts only. Real analytics is Phase 2+.
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
 | GET | `/actuator/health` | public | liveness for hosting |
+| GET (upgrade) | `/ws/events` | ticket in first message | live-update WebSocket, see §9g |
 | GET | `/swagger-ui.html`, `/v3/api-docs` | public in `dev` only | disabled in `prod` |

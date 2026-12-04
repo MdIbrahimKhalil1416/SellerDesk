@@ -14,6 +14,8 @@ import com.sellerdesk.inventory.service.InventoryService;
 import com.sellerdesk.inventory.service.OrderRef;
 import com.sellerdesk.inventory.service.StockLine;
 import com.sellerdesk.order.model.OrderStatus;
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
 import com.sellerdesk.order.service.OrderAction;
 import com.sellerdesk.order.service.OrderErrors;
 import com.sellerdesk.order.service.OrderForReturn;
@@ -201,7 +203,9 @@ public class ReturnService implements ReturnHandler {
                 r.setReturnShippingLoss(loss);
                 r.setNotes(notes);
                 r.setRequestId(requestKey);
-                return repository.insert(r);
+                ReturnRecord inserted = repository.insert(r);
+                publishChanged(shopId, inserted.getId());
+                return inserted;
             });
             return new CreateResult(mapper.toResponse(saved), true);
         } catch (DuplicateKeyException e) {
@@ -267,7 +271,9 @@ public class ReturnService implements ReturnHandler {
                         ReturnReason.CUSTOMER_REFUSED, ReturnStatus.EXPECTED, actor);
                 r.setShipmentId(shipmentId);
                 r.setReturnShippingLoss(shipment.returnFee());
-                return Optional.of(repository.insert(r).getId());
+                String id = repository.insert(r).getId();
+                publishChanged(shopId, id);
+                return Optional.of(id);
             });
         } catch (DuplicateKeyException e) {
             // The event and the sweep ran at the same moment; the unique index on shipmentId stopped one.
@@ -464,6 +470,7 @@ public class ReturnService implements ReturnHandler {
             }
             throw ReturnErrors.staleVersion();
         }
+        publishChanged(shopId, returnId);
         return mapper.toResponse(load(shopId, returnId));
     }
 
@@ -508,6 +515,7 @@ public class ReturnService implements ReturnHandler {
             throw ReturnRules.canEdit(now.getStatus()) ? ReturnErrors.staleVersion()
                     : ReturnErrors.invalidStatus(now.getStatus(), "edit");
         }
+        publishChanged(shopId, returnId);
         return mapper.toResponse(load(shopId, returnId));
     }
 
@@ -519,6 +527,12 @@ public class ReturnService implements ReturnHandler {
         int damaged = items.stream().mapToInt(i -> i.getDamagedQuantity() == null ? 0 : i.getDamagedQuantity()).sum();
         int missing = items.stream().mapToInt(i -> i.getMissingQuantity() == null ? 0 : i.getMissingQuantity()).sum();
         events.publishEvent(new ReturnReceivedEvent(shopId, returnId, orderId, orderNumber, restockable, damaged, missing));
+        publishChanged(shopId, returnId);
+    }
+
+    /** Live-update signal (docs/modules/REALTIME.md §4); sent after commit only. */
+    private void publishChanged(String shopId, String returnId) {
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.RETURN_CHANGED, returnId));
     }
 
     private record Actor(String id, String name) {

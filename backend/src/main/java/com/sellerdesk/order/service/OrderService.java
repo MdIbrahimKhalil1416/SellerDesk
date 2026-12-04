@@ -1,5 +1,7 @@
 package com.sellerdesk.order.service;
 
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
 import com.sellerdesk.audit.service.AuditAction;
 import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
@@ -345,6 +347,7 @@ public class OrderService {
             throw current.getStatus() != OrderStatus.PENDING ? OrderErrors.notEditable(current.getStatus())
                     : OrderErrors.staleVersion();
         }
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.ORDER_CHANGED, orderId));
         return respond(load(shopId, orderId));
     }
 
@@ -756,6 +759,8 @@ public class OrderService {
                         item.getSku() + ": fewer units than requested can still be returned")));
             }
         }
+        // Live update (docs/modules/REALTIME.md §4): sent only if the caller's transaction commits.
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.ORDER_CHANGED, orderId));
 
         if (status == OrderStatus.SHIPPED) {
             String userId = currentUser.userId();

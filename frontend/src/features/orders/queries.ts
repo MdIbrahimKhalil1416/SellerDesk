@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { inventoryApi } from '../../api/inventory'
 import { ordersApi } from '../../api/orders'
 import { productsApi } from '../../api/products'
+import { useRealtimePollInterval } from '../../lib/realtime'
 import type { BulkStatusRequest, CreateOrderRequest, Order, OrderListParams, ReturnRequest, ShipRequest } from '../../types/order'
 import { customerKeys } from '../customers/queries'
 import { inventoryKeys } from '../inventory/queries'
@@ -19,7 +20,15 @@ export const orderKeys = {
 }
 
 export function useOrderList(params: OrderListParams) {
-  return useQuery({ queryKey: orderKeys.list(params), queryFn: () => ordersApi.list(params), placeholderData: keepPreviousData })
+  // Live updates refresh the list; while they are down, poll every 30 s (docs/modules/REALTIME.md §6).
+  const refetchInterval = useRealtimePollInterval()
+  return useQuery({
+    queryKey: orderKeys.list(params),
+    queryFn: () => ordersApi.list(params),
+    placeholderData: keepPreviousData,
+    refetchInterval,
+    refetchIntervalInBackground: false,
+  })
 }
 
 export function useOrder(id: string | undefined) {

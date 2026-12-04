@@ -22,6 +22,13 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: false,
       },
+      // Live updates WebSocket (docs/modules/REALTIME.md §7). Origin stays http://localhost:5173,
+      // which the backend allows by default (REALTIME_ALLOWED_ORIGINS falls back to APP_URL).
+      '/ws': {
+        target: 'ws://localhost:8080',
+        ws: true,
+        changeOrigin: false,
+      },
     },
   },
 })

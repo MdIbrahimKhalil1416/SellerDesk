@@ -44,7 +44,7 @@ class NotificationServiceTest {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final TransactionRunner transactionRunner = mock(TransactionRunner.class);
     private final NotificationService service = new NotificationService(repository, queryRepository, currentUser,
-            transactionRunner, Clock.fixed(NOW, ZoneOffset.UTC));
+            transactionRunner, Clock.fixed(NOW, ZoneOffset.UTC), org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
 
     @BeforeEach
     @SuppressWarnings("unchecked")

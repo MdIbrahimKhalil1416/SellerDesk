@@ -1,5 +1,8 @@
 package com.sellerdesk.notification.service;
 
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.sellerdesk.common.dto.PageResponse;
 import com.sellerdesk.common.error.ResourceNotFoundException;
 import com.sellerdesk.common.security.CurrentUser;
@@ -44,6 +47,7 @@ public class NotificationService {
     private final CurrentUser currentUser;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     // ==== Create (jobs, listeners) ========================================================
 
@@ -70,7 +74,11 @@ public class NotificationService {
         n.setCreatedAt(now);
         n.setExpiresAt(now.plus(RETENTION));
         try {
-            return Optional.of(transactionRunner.runNew(() -> repository.insert(n)));
+            Notification saved = transactionRunner.runNew(() -> repository.insert(n));
+            // Committed already (own transaction): the live signal goes out at once (REALTIME.md §4).
+            events.publishEvent(new RealtimeEvent(n.getShopId(), RealtimeEventType.NOTIFICATION_CREATED,
+                    saved == null ? n.getId() : saved.getId(), n.getRequiredPermission()));
+            return Optional.of(saved);
         } catch (DuplicateKeyException e) {
             return Optional.empty();
         }

@@ -11,6 +11,7 @@ import { Drawer } from '../../components/ui/Drawer'
 import { Dropdown } from '../../components/ui/Dropdown'
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState'
 import { DialogActions, Modal } from '../../components/ui/Modal'
+import { LiveIndicator } from '../../components/ui/LiveIndicator'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
@@ -202,6 +203,11 @@ function Gallery() {
           <RiskBadge level="HIGH" score={75} />
           <Avatar name="Rahim Khan" />
           <Spinner className="text-primary" />
+        </Row>
+        <Row>
+          <LiveIndicator state="online" showLabel />
+          <LiveIndicator state="connecting" showLabel />
+          <LiveIndicator state="offline" showLabel />
         </Row>
         <Alert tone="info">Numbers may be up to 2 minutes behind.</Alert>
         <Alert tone="success">Settings saved.</Alert>

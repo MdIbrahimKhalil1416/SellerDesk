@@ -1,5 +1,8 @@
 package com.sellerdesk.inventory.service;
 
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.sellerdesk.audit.service.AuditAction;
 import com.sellerdesk.audit.service.Audited;
 import com.sellerdesk.auth.model.User;
@@ -80,6 +83,7 @@ public class InventoryService {
     private final CurrentUser currentUser;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     // ==== Read ===========================================================================
 
@@ -212,6 +216,7 @@ public class InventoryService {
                 movement.setNote(change.note());
                 movement.setRequestId(requestKey);
                 StockMovement saved = movementRepository.insert(movement);
+                publishStockChanged(shopId, variantId);
                 return new StockChangeResponse(toResponse(saved), afterLevels(saved));
             });
         } catch (DuplicateKeyException e) {
@@ -320,8 +325,14 @@ public class InventoryService {
             movement.setOrderNumber(order.orderNumber());
             movement.setReturnId(returnId);
             written.add(movementRepository.insert(movement));
+            publishStockChanged(shopId, variantId);
         }
         return written;
+    }
+
+    /** Live update (docs/modules/REALTIME.md §4); delivered only if the transaction commits. */
+    private void publishStockChanged(String shopId, String variantId) {
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.STOCK_CHANGED, variantId));
     }
 
     private static Map<String, Integer> merge(List<StockLine> lines) {

@@ -74,7 +74,7 @@ class InventoryServiceTest {
 
     private final InventoryService service = new InventoryService(stockRepository, movementRepository,
             movementQueryRepository, shopSettingsLookup, userService, currentUser, transactionRunner,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
 
     @BeforeEach
     @SuppressWarnings("unchecked")

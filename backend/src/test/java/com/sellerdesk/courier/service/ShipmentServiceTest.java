@@ -69,7 +69,8 @@ class ShipmentServiceTest {
     private final OrderService orderService = mock(OrderService.class);
     private final UserService userService = mock(UserService.class);
     private final ShipmentService service = new ShipmentService(repository, queryRepository, new ShipmentMapper(currentUser),
-            applier, registry, orderService, userService, currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+            applier, registry, orderService, userService, currentUser, Clock.fixed(NOW, ZoneOffset.UTC),
+            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
 
     /** The shipment "in the database": updateIf applies $set to it when the expected status matches. */
     private final AtomicReference<Shipment> stored = new AtomicReference<>();

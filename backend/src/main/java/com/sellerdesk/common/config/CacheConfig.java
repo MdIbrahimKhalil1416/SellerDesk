@@ -56,6 +56,10 @@ public class CacheConfig {
     public static final String PLATFORM_STATS = "platformStats";
     public static final Duration PLATFORM_STATS_TTL = Duration.ofMinutes(5);
 
+    /** Single-use WebSocket handshake tickets (docs/modules/REALTIME.md §3). */
+    public static final String REALTIME_TICKETS = "realtimeTickets";
+    public static final Duration REALTIME_TICKETS_TTL = Duration.ofSeconds(30);
+
     @Bean
     CacheManagerCustomizer<CaffeineCacheManager> perCacheSettings() {
         return cacheManager -> {
@@ -86,6 +90,10 @@ public class CacheConfig {
             cacheManager.registerCustomCache(PLATFORM_STATS, Caffeine.newBuilder()
                     .expireAfterWrite(PLATFORM_STATS_TTL)
                     .maximumSize(5)
+                    .build());
+            cacheManager.registerCustomCache(REALTIME_TICKETS, Caffeine.newBuilder()
+                    .expireAfterWrite(REALTIME_TICKETS_TTL)
+                    .maximumSize(10_000)
                     .build());
         };
     }

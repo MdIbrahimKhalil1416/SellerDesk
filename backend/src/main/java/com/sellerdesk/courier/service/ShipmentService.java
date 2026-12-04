@@ -1,5 +1,8 @@
 package com.sellerdesk.courier.service;
 
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.sellerdesk.auth.model.User;
 import com.sellerdesk.auth.service.UserService;
 import com.sellerdesk.common.dto.PageResponse;
@@ -84,6 +87,7 @@ public class ShipmentService {
     private final UserService userService;
     private final CurrentUser currentUser;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /** @param status 201 booked, 202 still booking (courier did not answer), 200 already booked */
     public record SendResult(ShipmentResponse shipment, HttpStatus status) {
@@ -162,6 +166,7 @@ public class ShipmentService {
             return existing(repository.findByShopIdAndOrderIdAndActiveTrue(shopId, orderId).orElseThrow(() -> e),
                     request.provider());
         }
+        publishChanged(shopId, booked.getId());
 
         // Someone cancelled the order between our check and the insert: undo our booking.
         OrderStatus statusNow = orderService.forCourier(orderId).status();
@@ -250,6 +255,7 @@ public class ShipmentService {
                 queryRepository.updateIf(shopId, s.getId(), ShipmentStatus.BOOKING, null, update);
             }
         }
+        publishChanged(shopId, s.getId());
         return load(shopId, s.getId());
     }
 
@@ -336,7 +342,13 @@ public class ShipmentService {
             }
             default -> throw CourierErrors.notCancellable(s.getStatus(), null);
         }
+        publishChanged(shopId, shipmentId);
         return mapper.toResponse(load(shopId, shipmentId));
+    }
+
+    /** Live update (docs/modules/REALTIME.md §4). No transaction here: sent at once. */
+    private void publishChanged(String shopId, String shipmentId) {
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.SHIPMENT_CHANGED, shipmentId));
     }
 
     private boolean cancelLocally(String shopId, String shipmentId, String reason) {

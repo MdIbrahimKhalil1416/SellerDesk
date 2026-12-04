@@ -1,5 +1,7 @@
 package com.sellerdesk.courier.service;
 
+import com.sellerdesk.realtime.model.RealtimeEvent;
+import com.sellerdesk.realtime.model.RealtimeEventType;
 import com.sellerdesk.common.security.CurrentUser;
 import com.sellerdesk.common.security.SystemActor;
 import com.sellerdesk.common.security.SystemActorScope;
@@ -179,6 +181,8 @@ public class ShipmentEventApplier {
         if (!queryRepository.updateIf(shopId, shipmentId, expected, key, update)) {
             throw new OptimisticLockingFailureException("Shipment changed during a courier event");
         }
+        // Live update (docs/modules/REALTIME.md §4): sent only if this transaction commits.
+        events.publishEvent(new RealtimeEvent(shopId, RealtimeEventType.SHIPMENT_CHANGED, shipmentId));
     }
 
     private static ShipmentEvent event(Instant now, EventSource source, ShipmentStatus status, CourierUpdate u,
